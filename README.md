@@ -1,5 +1,7 @@
 # Pokeran
 
+Main di https://pokeran.lynx-akhdan.workers.dev
+
 Texas Hold'em di browser untuk 2 sampai 10 orang, di HP maupun laptop. Tanpa login: buat meja, bagikan link atau kodenya, isi nama, main.
 
 Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, atau penarikan.

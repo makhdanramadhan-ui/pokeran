@@ -6,6 +6,8 @@ import { DEAL_INTERVAL_MS } from '../timing.ts';
 import { playerName, playerNames } from '../players.ts';
 import { gameAudio } from './gameAudio.ts';
 
+const EMOTE_VOICE_DELAY_MS = 700;
+
 const LOSER_LINES = [
   'Yah, {name} kalah! Kasihan deh!',
   'Waduh, {name}! Udah all in, kalah pula!',
@@ -102,6 +104,10 @@ export function announce(event: GameEvent, view: TableView, delayMs: number): vo
 }
 
 export function announceEmote(emote: EmoteId): void {
-  gameAudio.play('emote');
-  speak(EMOTES[emote].text, { pitch: 0.9 + Math.random() * 0.6, rate: 1.15 });
+  gameAudio.playEmote(emote);
+  speak(EMOTES[emote].text, {
+    delayMs: EMOTE_VOICE_DELAY_MS,
+    pitch: 0.9 + Math.random() * 0.6,
+    rate: 1.15,
+  });
 }

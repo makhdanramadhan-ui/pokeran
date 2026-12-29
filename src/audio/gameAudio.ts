@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import type { EmoteId } from '../../shared/emotes.ts';
 
 const SOUNDS = {
   deal: ['deal-1', 'deal-2', 'deal-3', 'deal-4'],
@@ -12,7 +13,6 @@ const SOUNDS = {
   pot: ['pot'],
   turn: ['turn'],
   tick: ['tick'],
-  emote: ['emote'],
   allIn: ['allin'],
   allInLose: ['allin-lose'],
   allInWin: ['allin-win'],
@@ -85,11 +85,18 @@ class GameAudio {
   }
 
   play(name: SoundName, { delayMs = 0, volume = 1 } = {}): void {
-    const { context } = this;
-    if (!context || context.state !== 'running' || !this.settings.effects) return;
     if (document.hidden && name !== 'turn') return;
     const files = SOUNDS[name];
-    const file = files[Math.floor(Math.random() * files.length)] as string;
+    this.playFile(files[Math.floor(Math.random() * files.length)] as string, delayMs, volume);
+  }
+
+  playEmote(emote: EmoteId): void {
+    if (!document.hidden) this.playFile(`emote-${emote}`, 0, 1);
+  }
+
+  private playFile(file: string, delayMs: number, volume: number): void {
+    const { context } = this;
+    if (!context || context.state !== 'running' || !this.settings.effects) return;
     const startsAt = context.currentTime + delayMs / 1000;
     void this.load(file).then((buffer) => {
       const source = context.createBufferSource();

@@ -17,11 +17,12 @@ import {
   type Object3D,
 } from 'three';
 import type { Card } from '../../shared/cards.ts';
+import type { EmoteId } from '../../shared/emotes.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
 import type { PlayerView, TableView } from '../../shared/protocol.ts';
 import { highlightedCards } from '../highlights.ts';
 import { DEAL_INTERVAL_MS } from '../timing.ts';
-import { Actor } from './actor.ts';
+import { Actor, type Gesture } from './actor.ts';
 import { Animator } from './animator.ts';
 import { CardMesh } from './cards.ts';
 import { createChipStack } from './chips.ts';
@@ -63,6 +64,21 @@ const HEADER_HEIGHT_PX = 46;
 const FRAME_INTERVAL_MS = 1000 / 45;
 const SLOW_FRAME_MS = 50;
 const SLOW_FRAMES_BEFORE_DOWNGRADE = 40;
+
+const EMOTE_GESTURES: Record<EmoteId, { gesture: Gesture; repetitions: number; bounceMs?: number }> = {
+  laugh: { gesture: 'cheer', repetitions: 6, bounceMs: 2_000 },
+  weak: { gesture: 'emote-no', repetitions: 3 },
+  scared: { gesture: 'cheer', repetitions: 4 },
+  cry: { gesture: 'slump', repetitions: 1 },
+  angry: { gesture: 'emote-no', repetitions: 3, bounceMs: 1_800 },
+  bluff: { gesture: 'interact-right', repetitions: 2 },
+  cool: { gesture: 'emote-yes', repetitions: 3 },
+  hurry: { gesture: 'interact-left', repetitions: 3 },
+  bored: { gesture: 'slump', repetitions: 1 },
+  luck: { gesture: 'interact-right', repetitions: 2 },
+  rich: { gesture: 'cheer', repetitions: 4, bounceMs: 1_000 },
+  respect: { gesture: 'emote-yes', repetitions: 3 },
+};
 
 const FACE_DOWN = new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0));
 const FACE_UP = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0));
@@ -183,10 +199,12 @@ export class CasinoScene {
     }
   }
 
-  taunt(playerId: string): void {
+  taunt(playerId: string, emote: EmoteId): void {
     const actor = this.actors.get(playerId);
-    actor?.perform('cheer', 3);
-    actor?.bounce(700);
+    if (!actor) return;
+    const { gesture, repetitions, bounceMs = 0 } = EMOTE_GESTURES[emote];
+    actor.perform(gesture, repetitions);
+    actor.bounce(bounceMs);
   }
 
   private addLights(): void {

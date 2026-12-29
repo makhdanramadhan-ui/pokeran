@@ -78,6 +78,7 @@ npx wrangler secret put TURN_KEY_API_TOKEN
 | Karakter dan mesin kasino (Mini Characters, Mini Arcade), suara kartu dan chip (Casino Audio) | [Kenney](https://kenney.nl) | CC0 |
 | Musik "Chill (Loopable)" dan "Jazz improvisation looped" | [Alex McCulloch / Pro Sensory](https://opengameart.org/users/pro-sensory) | CC0 |
 | Musik "Coffee House Bump" | [oatcog](https://opengameart.org/content/coffee-house-bump) | CC0 |
+| Rekaman emote: tawa, tangis, ayam, marah, alarm, tepuk tangan, menguap | [Joseph Sardin, BigSoundBank](https://bigsoundbank.com) | CC0 |
 | Sorakan "Cheers" | [AuraVoice](https://opengameart.org/content/cheers-0) | CC0 |
 | Tawa "Maniacal Laughter Pack 1" | [Nocturnal_Vanguard](https://opengameart.org/content/maniacal-laughter-pack-1) | CC0 |
 | "OoOoOoOoOoOoOo" | [OpenGameArt](https://opengameart.org/content/oooooooooooooo) | CC0 |

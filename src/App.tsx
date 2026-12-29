@@ -14,10 +14,12 @@ export function App() {
     setIsFirstVisit(false);
   }
 
-  return (
-    <>
-      {code ? <Room key={code} code={code} /> : <Home />}
-      {isFirstVisit && <Tutorial onClose={finishTutorial} />}
-    </>
-  );
+  if (isFirstVisit) {
+    return (
+      <main className="home">
+        <Tutorial onClose={finishTutorial} />
+      </main>
+    );
+  }
+  return code ? <Room key={code} code={code} /> : <Home />;
 }

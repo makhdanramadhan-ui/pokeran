@@ -60,7 +60,7 @@ export function CasinoStage({ view, connection, children }: CasinoStageProps) {
     if (!scene) return undefined;
     const timers = new Set<number>();
     const unsubscribe = connection.onEvent((message) => {
-      if (message.type === 'emote') scene.taunt(message.playerId);
+      if (message.type === 'emote') scene.taunt(message.playerId, message.emote);
       if (message.type !== 'game') return;
       for (const { event, delayMs } of scheduleEvents(message.events)) {
         timers.add(window.setTimeout(() => scene.react(event), delayMs));

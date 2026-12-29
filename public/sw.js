@@ -1,5 +1,5 @@
 const CACHE = 'pokeran-offline-v1';
-const OFFLINE_PAGE = '/offline.html';
+const OFFLINE_PAGE = '/offline';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

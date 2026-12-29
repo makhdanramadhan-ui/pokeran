@@ -1,6 +1,6 @@
-import type { TableView } from '../../shared/protocol.ts';
+import type { TimerView } from '../../shared/protocol.ts';
 
-export function TurnTimer({ timer }: { timer: NonNullable<TableView['timer']> }) {
+export function TurnTimer({ timer }: { timer: TimerView }) {
   return (
     <span
       className="turn-timer"

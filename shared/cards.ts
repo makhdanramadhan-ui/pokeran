@@ -30,6 +30,12 @@ export interface HandRank {
 const ACE = 14;
 const SCORE_BASE = 15;
 
+export const isCard = (value: unknown): value is Card =>
+  typeof value === 'string' &&
+  value.length === 2 &&
+  RANKS.some((rank) => rank === value[0]) &&
+  SUITS.some((suit) => suit === value[1]);
+
 export const rankOf = (card: Card) => card[0] as Rank;
 export const suitOf = (card: Card) => card[1] as Suit;
 export const rankText = (rank: Rank) => (rank === 'T' ? '10' : rank);

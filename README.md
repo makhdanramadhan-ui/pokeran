@@ -2,11 +2,14 @@
 
 Main di https://pokeran.lynx-akhdan.workers.dev
 
-Texas Hold'em di browser untuk 2 sampai 10 orang, di HP maupun laptop. Tanpa login: buat meja, bagikan link atau kodenya, isi nama, main.
+Main kartu bareng teman di browser, di HP maupun laptop. Tanpa login: pilih mode, buat meja, bagikan link atau kodenya, isi nama, main.
 
-Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, atau penarikan.
+- **Texas Hold'em**: 2 sampai 10 orang, pakai chip gratis.
+- **Poker** (capsa banting): 2 sampai 4 orang, tanpa chip dan taruhan.
 
-## Aturan
+Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, atau penarikan. Bandarnya sengaja berbentuk iblis sebagai pengingat bahwa judi sungguhan itu haram.
+
+## Aturan Texas Hold'em
 
 - Tiap ronde semua pemain mulai dengan 1.000 chip.
 - Bandar membagikan 2 kartu ke tiap pemain dan membuka 5 kartu bersama.
@@ -20,6 +23,17 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 - Kalau koneksi putus, kursi dan chip tetap tersimpan di browser yang sama.
 - Kursi pemain yang terputus bisa diambil pemain baru kalau meja penuh.
 - Meja dihapus setelah kosong sekitar 6 jam.
+
+## Aturan Poker (capsa banting)
+
+- Tiap pemain dapat 13 kartu. Yang pertama habis dapat 1 poin, lalu ronde baru mulai otomatis.
+- Urutan angka: 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A, 2. Urutan lambang: wajik, keriting, hati, sekop.
+- Pemegang kartu terkecil yang dibagikan jalan pertama dan wajib menyertakannya.
+- Yang sah: satu kartu, pair, tris, atau lima kartu (straight, flush, full house, bom, straight flush). Kartu 2 tidak boleh dipakai di straight.
+- Lawan dengan jenis yang sama dan lebih tinggi, atau pass. Yang pass menunggu putaran baru. Kalau semua pass, pemain terakhir bebas memulai.
+- Bom adalah empat angka sama, boleh ditambah satu kartu bebas. Bom membantai kartu 2, pair 2, dan tris 2: yang menaruhnya langsung kalah di ronde itu.
+- Waktu berpikir 20 detik. Lewat dari itu otomatis pass, atau mengeluarkan kartu terkecil kalau sedang memulai.
+- Pemain yang putus otomatis pass dan langsung bisa main lagi begitu kembali.
 
 ## Fitur
 
@@ -83,4 +97,5 @@ npx wrangler secret put TURN_KEY_API_TOKEN
 | Tawa "Maniacal Laughter Pack 1" | [Nocturnal_Vanguard](https://opengameart.org/content/maniacal-laughter-pack-1) | CC0 |
 | "OoOoOoOoOoOoOo" | [OpenGameArt](https://opengameart.org/content/oooooooooooooo) | CC0 |
 | Free Crowd Cheering Sounds, dipotong dan dicampur | [Gregor Quendel](https://gregorquendel.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Suara bom | Dibuat sendiri dengan sintesis | CC0 |
 | Teriakan "All in!", disintesis dengan [Piper](https://github.com/OHF-Voice/piper1-gpl) dari suara LibriTTS-R | [LibriTTS-R](http://www.openslr.org/141/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

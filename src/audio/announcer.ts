@@ -1,7 +1,7 @@
 import type { EmoteId } from '../../shared/emotes.ts';
 import { EMOTES } from '../../shared/emotes.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
-import type { TableView } from '../../shared/protocol.ts';
+import type { RoomView } from '../../shared/protocol.ts';
 import { DEAL_INTERVAL_MS } from '../timing.ts';
 import { playerName, playerNames } from '../players.ts';
 import { gameAudio } from './gameAudio.ts';
@@ -15,6 +15,7 @@ const LOSER_LINES = [
 ];
 const WINNER_LINES = ['Gila! {name} menang all in!', 'Gokil! {name} sikat semuanya!'];
 const BANKRUPT_LINES = ['{name} bangkrut!', 'Yah, chip {name} ludes!'];
+const BOMB_LINES = ['Bom! {name} dibantai!', 'Duar! Dadah {name}!'];
 const CHAMPION_LINES = ['{name} juaranya!'];
 
 function speak(text: string, { delayMs = 0, pitch = 1.1, rate = 1.1 } = {}): void {
@@ -55,7 +56,7 @@ function playMove(event: Extract<GameEvent, { type: 'move' }>, name: string): vo
   }
 }
 
-export function announce(event: GameEvent, view: TableView, delayMs: number): void {
+export function announce(event: GameEvent, view: RoomView, delayMs: number): void {
   let name = '';
   if ('playerId' in event) name = playerName(view, event.playerId);
   if ('playerIds' in event) name = playerNames(view, event.playerIds);
@@ -74,6 +75,21 @@ export function announce(event: GameEvent, view: TableView, delayMs: number): vo
       break;
     case 'move':
       playMove(event, name);
+      break;
+    case 'play':
+      for (let card = 0; card < event.cards; card++) {
+        gameAudio.play('place', { delayMs: card * 70 });
+      }
+      break;
+    case 'pass':
+      gameAudio.play('check');
+      break;
+    case 'bomb':
+      gameAudio.play('bomb');
+      gameAudio.duckMusic();
+      if (event.victimId) {
+        speak(pick(BOMB_LINES, playerName(view, event.victimId)), { delayMs: 900, pitch: 1.3 });
+      }
       break;
     case 'yourTurn':
       gameAudio.play('turn');
@@ -96,9 +112,9 @@ export function announce(event: GameEvent, view: TableView, delayMs: number): vo
       speak(pick(BANKRUPT_LINES, name), { delayMs: delayMs + 1_100, pitch: 0.8 });
       break;
     case 'champion':
-      gameAudio.play('champion');
+      gameAudio.play('champion', { delayMs });
       gameAudio.duckMusic();
-      speak(pick(CHAMPION_LINES, name), { delayMs: 1_600, pitch: 1.2 });
+      speak(pick(CHAMPION_LINES, name), { delayMs: delayMs + 1_600, pitch: 1.2 });
       break;
   }
 }

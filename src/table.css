@@ -330,6 +330,24 @@
   text-wrap: balance;
 }
 
+.dealer-warning {
+  position: absolute;
+  padding: 0.2rem 0.7rem;
+  border-radius: 12px;
+  background: var(--red);
+  font-size: 0.95rem;
+  font-weight: 750;
+  white-space: nowrap;
+  transform: translate(-50%, -85%);
+}
+
+.few-cards {
+  padding: 0 0.35rem;
+  border-radius: 5px;
+  background: var(--red);
+  color: var(--text);
+}
+
 .emote-bubble {
   position: absolute;
   z-index: 4;
@@ -411,6 +429,11 @@
   background: linear-gradient(90deg, transparent, rgb(122 34 201 / 0.92) 18% 82%, transparent);
 }
 
+.banner-bomb {
+  background: linear-gradient(90deg, transparent, rgb(214 58 12 / 0.95) 18% 82%, transparent);
+}
+
+.banner-bomb strong,
 .banner-allin strong,
 .banner-win strong {
   color: var(--gold);
@@ -462,6 +485,11 @@
   animation: crown 600ms var(--ease-out);
 }
 
+.champion-after-bomb {
+  animation-delay: 2400ms;
+  animation-fill-mode: backwards;
+}
+
 .champion > .icon {
   width: 3rem;
   height: 3rem;
@@ -479,6 +507,7 @@
 
 @keyframes crown {
   from {
+    opacity: 0;
     transform: translate(-50%, -20%) scale(0.8);
   }
 }
@@ -784,6 +813,81 @@
   font-variant-numeric: tabular-nums;
 }
 
+.hand {
+  --card-width: 3.1rem;
+  --columns: var(--count);
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, calc(var(--card-width) * 1.08)));
+  justify-content: center;
+  row-gap: 0.7rem;
+  padding: 0.8rem calc(var(--card-width) * 0.55) 0 0;
+  list-style: none;
+}
+
+.hand li {
+  min-width: 0;
+}
+
+.hand-card {
+  display: block;
+  width: var(--card-width);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.hand-card .card {
+  display: block;
+  box-shadow: -2px 1px 5px rgb(0 0 0 / 0.5);
+}
+
+.hand-card .card-rank {
+  left: 7%;
+}
+
+.hand-card .card-suit {
+  top: 44%;
+  right: auto;
+  bottom: auto;
+  left: 7%;
+  width: 40%;
+}
+
+.hand-card[aria-pressed='true'] {
+  transform: translateY(-0.75rem);
+}
+
+.hand-card[aria-pressed='true'] .card {
+  background: #fff0b8;
+  outline: 2px solid var(--gold);
+}
+
+.hand-panel {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.hand-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.4rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.hand-hint .countdown {
+  padding: 0.1rem 0.5rem;
+  border-radius: 10px;
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 1.4rem;
+  font-weight: 800;
+  text-align: center;
+}
+
 @media (max-width: 799px) and (orientation: portrait) {
   .raise {
     flex-direction: row;
@@ -862,6 +966,14 @@
   }
 
   .you {
+    --card-width: 4.1rem;
+  }
+
+  .room-banting .dock {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+
+  .hand {
     --card-width: 4.1rem;
   }
 
@@ -955,6 +1067,14 @@
     gap: 0.35rem;
     min-height: 11.6rem;
     padding: 0.45rem 0.6rem calc(0.5rem + env(safe-area-inset-bottom));
+  }
+
+  .hand {
+    --card-width: 2.7rem;
+  }
+
+  .hand-panel {
+    gap: 0.35rem;
   }
 
   .you {
@@ -1065,6 +1185,29 @@
     bottom: calc(0.6rem + env(safe-area-inset-bottom));
     left: auto;
     width: calc(100vw - var(--panel-width) - 1.6rem - env(safe-area-inset-left));
+  }
+
+  .room-banting {
+    --panel-width: calc(17rem + env(safe-area-inset-right));
+  }
+
+  .room-banting .dock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hand {
+    --card-width: 2.75rem;
+    --columns: min(7, var(--count));
+    row-gap: 0.55rem;
+    padding-top: 0.6rem;
+  }
+
+  .hand-hint {
+    font-size: 0.9rem;
+  }
+
+  .dealer-warning {
+    font-size: 0.8rem;
   }
 
   .you {

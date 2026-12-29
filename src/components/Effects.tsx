@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EMOTES, type EmoteId } from '../../shared/emotes.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
-import type { TableView } from '../../shared/protocol.ts';
+import type { RoomView, SeatView } from '../../shared/protocol.ts';
 import { announce, announceEmote } from '../audio/announcer.ts';
 import { scheduleEvents } from '../eventSchedule.ts';
 import { playerName, playerNames } from '../players.ts';
@@ -12,17 +12,25 @@ import { BANNER_MS, EMOTE_MS } from '../timing.ts';
 
 interface Banner {
   key: string;
-  tone: 'allin' | 'win' | 'lose';
+  tone: 'allin' | 'win' | 'lose' | 'bomb';
   title: string;
   detail: string;
 }
 
-function bannerFor(event: GameEvent, view: TableView): Omit<Banner, 'key'> | null {
+function bannerFor(event: GameEvent, view: RoomView): Omit<Banner, 'key'> | null {
   switch (event.type) {
     case 'move':
       return event.move === 'allin'
         ? { tone: 'allin', title: 'ALL IN!', detail: `${playerName(view, event.playerId)} taruh semuanya` }
         : null;
+    case 'bomb':
+      return {
+        tone: 'bomb',
+        title: 'BOM!',
+        detail: event.victimId
+          ? `${playerName(view, event.victimId)} dibantai ${playerName(view, event.playerId)}`
+          : `Dari ${playerName(view, event.playerId)}`,
+      };
     case 'allInWin':
       return { tone: 'win', title: 'GOKIL!', detail: `${playerNames(view, event.playerIds)} menang all-in` };
     case 'allInLose':
@@ -72,7 +80,7 @@ export function EffectBanner({ connection }: { connection: RoomConnection }) {
 
 interface EmoteBubblesProps {
   connection: RoomConnection;
-  view: TableView;
+  view: RoomView;
   layout: SceneLayout;
 }
 
@@ -106,7 +114,7 @@ export function EmoteBubbles({ connection, view, layout }: EmoteBubblesProps) {
     };
   }, [connection]);
 
-  return clockwiseFromYou(view).map(({ id }, index) => {
+  return clockwiseFromYou<SeatView>(view).map(({ id }, index) => {
     const shown = emotes.get(id);
     const anchor = layout.seats[index];
     if (!shown || !anchor) return null;

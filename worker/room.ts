@@ -1,31 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { Lobby } from './lobby.ts';
-import { shuffledDeck } from '../shared/cards.ts';
 import {
   CLOSE_REJECTED,
   CLOSE_REPLACED,
   parseClientMessage,
-  viewFor,
   type ClientMessage,
   type RejectReason,
   type RoomSummary,
   type ServerMessage,
-  type TableView,
+  type TimerView,
 } from '../shared/protocol.ts';
-import {
-  act,
-  actOnTimeout,
-  addPlayer,
-  createTable,
-  dealRunout,
-  isHandRunning,
-  MAX_PLAYERS,
-  removePlayer,
-  resumeRound,
-  startNextHand,
-  type Player,
-  type Table,
-} from '../shared/table.ts';
+import type { SeatedPlayer } from '../shared/seating.ts';
+import { GAMES, type GameId } from '../shared/games.ts';
+import { bindGame, createGameTable, type GameTable } from './games.ts';
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
@@ -45,16 +32,10 @@ interface Timer {
 interface RoomState {
   code: string;
   listed: boolean;
-  table: Table;
+  table: GameTable;
   timer: Timer | null;
 }
 
-const TURN_MS = 10_000;
-const AWAY_TURN_MS = 2_000;
-const WAITING_MS = 10_000;
-const RUNOUT_MS = 1_600;
-const RESULT_MS = 8_000;
-const CHAMPION_MS = 10_000;
 const IDLE_ROOM_MS = 6 * 60 * 60 * 1000;
 const EMOTE_COOLDOWN_MS = 1_500;
 const MAX_MESSAGE_LENGTH = 16_384;
@@ -70,6 +51,7 @@ export class Room extends DurableObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get<RoomState>(STORAGE_KEY)) ?? null;
+      if (this.state) this.state.table.game ??= 'holdem';
       for (const player of this.state?.table.players ?? []) {
         if (this.socketsOf(player).length > 0) continue;
         player.disconnectedAt ??= Date.now();
@@ -78,9 +60,9 @@ export class Room extends DurableObject<Env> {
     });
   }
 
-  async create(code: string, listed: boolean): Promise<boolean> {
+  async create(code: string, listed: boolean, game: GameId): Promise<boolean> {
     if (this.state) return false;
-    this.state = { code, listed, table: createTable(), timer: null };
+    this.state = { code, listed, table: createGameTable(game), timer: null };
     await this.commit(this.state);
     return true;
   }
@@ -151,20 +133,18 @@ export class Room extends DurableObject<Env> {
         return;
       }
     } else if (Date.now() >= timer.endsAt) {
-      if (table.phase === 'betting') actOnTimeout(table);
-      else if (table.phase === 'runout') dealRunout(table);
-      else startNextHand(table, shuffledDeck());
+      bindGame(table).expire();
       this.state.timer = null;
     }
     await this.commit(this.state);
   }
 
   private join(
-    table: Table,
+    table: GameTable,
     socket: WebSocket,
     { name, token }: Extract<ClientMessage, { type: 'join' }>,
   ): boolean {
-    const returning = token && table.players.find((player) => player.token === token && !player.left);
+    const returning = token && bindGame(table).seated().find((player) => player.token === token);
     if (returning) {
       for (const other of this.socketsOf(returning)) {
         if (other !== socket) other.close(CLOSE_REPLACED, 'replaced');
@@ -174,7 +154,7 @@ export class Room extends DurableObject<Env> {
       returning.timeouts = 0;
       returning.voice = 'off';
       this.attach(socket, returning);
-      resumeRound(table, returning, shuffledDeck());
+      bindGame(table).resume(returning);
       return true;
     }
     if (!name) {
@@ -183,8 +163,11 @@ export class Room extends DurableObject<Env> {
     }
     if (this.playerOf(table, socket)) return false;
 
-    if (table.players.length >= MAX_PLAYERS) this.evictLongestDisconnected(table);
-    const player = addPlayer(table, { id: crypto.randomUUID(), token: crypto.randomUUID(), name });
+    if (table.players.length >= GAMES[table.game].capacity) this.evictLongestDisconnected(table);
+    const player = bindGame(table).seat({ id: crypto.randomUUID(),
+      token: crypto.randomUUID(),
+      name,
+    });
     if (!player) {
       this.reject(socket, 'full');
       return false;
@@ -194,16 +177,18 @@ export class Room extends DurableObject<Env> {
   }
 
   private handle(
-    table: Table,
-    player: Player,
+    table: GameTable,
+    player: SeatedPlayer,
     message: Exclude<ClientMessage, { type: 'join' | 'emote' | 'signal' }>,
   ): void {
     switch (message.type) {
       case 'start':
-        if (table.phase === 'lobby') startNextHand(table, shuffledDeck());
+        if (table.phase === 'lobby') bindGame(table).start();
         break;
       case 'act':
-        if (act(table, player, message.action)) {
+      case 'play':
+      case 'pass':
+        if (bindGame(table).act(player, message)) {
           player.away = false;
           player.timeouts = 0;
         }
@@ -211,13 +196,13 @@ export class Room extends DurableObject<Env> {
       case 'back':
         player.away = false;
         player.timeouts = 0;
-        resumeRound(table, player, shuffledDeck());
+        bindGame(table).resume(player);
         break;
       case 'voice':
         player.voice = message.state;
         break;
       case 'leave':
-        removePlayer(table, player);
+        bindGame(table).remove(player);
         for (const socket of this.socketsOf(player)) {
           socket.serializeAttachment(null);
           socket.close(1000, 'left');
@@ -227,8 +212,8 @@ export class Room extends DurableObject<Env> {
   }
 
   private relay(
-    table: Table,
-    player: Player,
+    table: GameTable,
+    player: SeatedPlayer,
     message: Extract<ClientMessage, { type: 'emote' | 'signal' }>,
   ): void {
     if (message.type === 'signal') {
@@ -257,25 +242,25 @@ export class Room extends DurableObject<Env> {
     await this.commit(this.state);
   }
 
-  private evictLongestDisconnected(table: Table): void {
+  private evictLongestDisconnected(table: GameTable): void {
     const [candidate] = table.players
       .filter((player) => player.disconnectedAt !== null)
-      .filter((player) => !isHandRunning(table) || player.status === 'idle')
+      .filter((player) => bindGame(table).isSpectating(player))
       .sort((a, b) => (a.disconnectedAt ?? 0) - (b.disconnectedAt ?? 0));
-    if (candidate) removePlayer(table, candidate);
+    if (candidate) bindGame(table).remove(candidate);
   }
 
-  private attach(socket: WebSocket, player: Player): void {
+  private attach(socket: WebSocket, player: SeatedPlayer): void {
     socket.serializeAttachment(player.id);
     this.send(socket, { type: 'joined', token: player.token });
   }
 
-  private playerOf(table: Table, socket: WebSocket): Player | undefined {
+  private playerOf(table: GameTable, socket: WebSocket): SeatedPlayer | undefined {
     const id: unknown = socket.deserializeAttachment();
     return table.players.find((player) => player.id === id);
   }
 
-  private socketsOf(player: Player): WebSocket[] {
+  private socketsOf(player: SeatedPlayer): WebSocket[] {
     return this.ctx
       .getWebSockets()
       .filter(
@@ -293,21 +278,11 @@ export class Room extends DurableObject<Env> {
     socket.close(CLOSE_REJECTED, reason);
   }
 
-  private durationOf(table: Table): number | null {
-    if (table.phase === 'lobby') return null;
-    if (table.phase === 'waiting') return WAITING_MS;
-    if (table.phase === 'runout') return RUNOUT_MS;
-    if (table.phase === 'result') return RESULT_MS;
-    if (table.phase === 'champion') return CHAMPION_MS;
-    const player = table.players.find((other) => other.id === table.turnId);
-    if (player?.away) return AWAY_TURN_MS;
-    return TURN_MS;
-  }
-
   private nextTimer({ table, timer }: RoomState): Timer | null {
-    const step = [table.handNumber, table.phase, table.street, table.turnId].join(':');
+    const game = bindGame(table);
+    const step = game.step();
     if (timer?.step === step) return timer;
-    const total = this.durationOf(table);
+    const total = game.duration();
     return total === null ? null : { step, endsAt: Date.now() + total, total };
   }
 
@@ -323,8 +298,10 @@ export class Room extends DurableObject<Env> {
     if (!listed) return;
     const summary: RoomSummary = {
       code,
-      players: table.players
-        .filter((player) => player.disconnectedAt === null && !player.left)
+      game: table.game,
+      players: bindGame(table)
+        .seated()
+        .filter((player) => player.disconnectedAt === null)
         .map((player) => player.name),
       playing: table.phase !== 'lobby',
       roundNumber: table.roundNumber,
@@ -344,13 +321,13 @@ export class Room extends DurableObject<Env> {
   }
 
   private broadcast({ table, timer }: RoomState): void {
-    const timerView: TableView['timer'] = timer && {
+    const timerView: TimerView | null = timer && {
       remaining: Math.max(0, timer.endsAt - Date.now()),
       total: timer.total,
     };
     for (const socket of this.ctx.getWebSockets()) {
       const player = this.playerOf(table, socket);
-      if (player) this.send(socket, { type: 'table', view: viewFor(table, player, timerView) });
+      if (player) this.send(socket, { type: 'table', view: bindGame(table).view(player.id, timerView) });
     }
   }
 }

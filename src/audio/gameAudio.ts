@@ -14,6 +14,7 @@ const SOUNDS = {
   turn: ['turn'],
   tick: ['tick'],
   allIn: ['allin'],
+  bomb: ['bomb'],
   allInLose: ['allin-lose'],
   allInWin: ['allin-win'],
   bankrupt: ['bust'],

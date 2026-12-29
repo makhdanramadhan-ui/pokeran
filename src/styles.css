@@ -285,25 +285,6 @@ label {
   display: flex;
 }
 
-.fan {
-  --card-width: clamp(3.75rem, 17vw, 5.5rem);
-  display: flex;
-  margin: 1.5rem 0 1.25rem;
-}
-
-.fan .card {
-  transform-origin: 50% 130%;
-}
-
-.fan .card + .card {
-  margin-left: calc(var(--card-width) * -0.52);
-}
-
-.fan .card:nth-child(1) { rotate: -20deg; }
-.fan .card:nth-child(2) { rotate: -10deg; }
-.fan .card:nth-child(4) { rotate: 10deg; }
-.fan .card:nth-child(5) { rotate: 20deg; }
-
 .home h1 {
   color: var(--gold);
   font-size: clamp(3rem, 13.5vw, 4.5rem);
@@ -334,6 +315,104 @@ label {
 .notice form {
   display: grid;
   gap: 0.6rem;
+}
+
+.game-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.game-option {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 0.75rem 0.6rem;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: center;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color 150ms, background 150ms;
+}
+
+.game-option:hover {
+  background: var(--panel-raised);
+}
+
+.game-option[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: var(--panel-raised);
+}
+
+.game-option strong {
+  color: var(--gold);
+  font-size: 1.1rem;
+}
+
+.game-option-detail {
+  font-size: 0.85rem;
+  text-wrap: balance;
+}
+
+.game-option small {
+  color: var(--text-soft);
+  font-size: 0.8rem;
+}
+
+.game-option-cards {
+  --card-width: 2.1rem;
+  display: flex;
+  margin-bottom: 0.3rem;
+}
+
+.game-option-cards .card:first-child {
+  rotate: -8deg;
+}
+
+.game-option-cards .card:last-child {
+  margin-left: calc(var(--card-width) * -0.35);
+  rotate: 8deg;
+}
+
+.welcome {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.welcome .game-picker {
+  width: min(100%, 34rem);
+}
+
+.welcome .game-option {
+  padding-block: 1.2rem;
+}
+
+.welcome .game-option-cards {
+  --card-width: 3.4rem;
+  margin-bottom: 0.7rem;
+}
+
+.welcome .game-option strong {
+  font-size: 1.3rem;
+}
+
+.welcome .game-option-detail,
+.welcome .game-option small {
+  font-size: 0.95rem;
+}
+
+.haram-note {
+  color: var(--text-soft);
+  font-size: 0.9rem;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.haram-note strong {
+  color: var(--text);
 }
 
 .code-row {
@@ -401,8 +480,14 @@ label {
   font-size: 0.85rem;
 }
 
+@media (max-width: 899px) and (orientation: portrait) {
+  .home:not(.welcome) {
+    padding-top: 3.6rem;
+  }
+}
+
 @media (min-width: 900px) {
-  .home {
+  .home:not(.welcome) {
     grid-template-columns: 26rem 24rem;
     align-items: start;
     justify-content: center;
@@ -411,11 +496,6 @@ label {
 
   .home h1 {
     font-size: 4rem;
-  }
-
-  .home .fan {
-    --card-width: 4rem;
-    margin: 0.5rem 0 0.9rem;
   }
 
   .rooms {
@@ -621,18 +701,16 @@ label {
 }
 
 @media (max-height: 540px) and (orientation: landscape) {
-  .home {
+  .home:not(.welcome) {
     grid-template-columns: repeat(2, minmax(0, 24rem));
     align-items: start;
     justify-content: center;
     gap: 2rem;
-    padding: 0.9rem calc(1rem + env(safe-area-inset-right)) 0.9rem
-      calc(1rem + env(safe-area-inset-left));
   }
 
-  .home .fan {
-    --card-width: 2.4rem;
-    margin: 0.2rem 0 0.4rem;
+  .home {
+    padding: 0.9rem calc(1rem + env(safe-area-inset-right)) 0.9rem
+      calc(1rem + env(safe-area-inset-left));
   }
 
   .home h1 {

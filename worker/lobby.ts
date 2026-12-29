@@ -34,7 +34,7 @@ export class Lobby extends DurableObject<Env> {
         MAX_LISTED_ROOMS,
       )
       .toArray()
-      .map(({ summary }) => JSON.parse(summary) as RoomSummary);
+      .map(({ summary }) => ({ game: 'holdem', ...(JSON.parse(summary) as object) }) as RoomSummary);
   }
 
   private recheckStaleRooms(): void {

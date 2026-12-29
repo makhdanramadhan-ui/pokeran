@@ -1,6 +1,6 @@
-import type { PlayerView } from '../../shared/protocol.ts';
+import type { SeatView } from '../../shared/protocol.ts';
 
-export function Leaderboard({ players, youId }: { players: PlayerView[]; youId: string }) {
+export function Leaderboard({ players, youId }: { players: SeatView[]; youId: string }) {
   const ranked = players.toSorted((a, b) => b.points - a.points);
   return (
     <ol className="leaderboard">

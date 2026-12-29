@@ -1,10 +1,15 @@
-import type { TableView } from './protocol.ts';
+import type { BantingView, HoldemView, RoomView } from './protocol.ts';
 import type { Move } from './table.ts';
+
+const VISIBLE_DEAL_CARDS = 20;
 
 export type GameEvent =
   | { type: 'deal'; cards: number }
   | { type: 'move'; playerId: string; move: Move; amount: number }
   | { type: 'board'; cards: number }
+  | { type: 'play'; playerId: string; cards: number }
+  | { type: 'pass'; playerId: string }
+  | { type: 'bomb'; playerId: string; victimId: string | null }
   | { type: 'yourTurn' }
   | { type: 'champion'; playerId: string }
   | OutcomeEvent;
@@ -14,7 +19,7 @@ export interface OutcomeEvent {
   playerIds: string[];
 }
 
-function outcomeEvents(next: TableView): OutcomeEvent[] {
+function outcomeEvents(next: HoldemView): OutcomeEvent[] {
   const winners = new Set(next.winners.map(({ playerId }) => playerId));
   const groups: Record<OutcomeEvent['type'], string[]> = {
     allInWin: [],
@@ -33,7 +38,7 @@ function outcomeEvents(next: TableView): OutcomeEvent[] {
     .map(([type, playerIds]) => ({ type: type as OutcomeEvent['type'], playerIds }));
 }
 
-function droppedPlayers(previous: TableView, next: TableView): OutcomeEvent[] {
+function droppedPlayers(previous: HoldemView, next: HoldemView): OutcomeEvent[] {
   const chipsBefore = new Map(previous.players.map(({ id, chips }) => [id, chips]));
   const playerIds = next.players
     .filter(({ id, chips, inRound, status }) => {
@@ -44,7 +49,7 @@ function droppedPlayers(previous: TableView, next: TableView): OutcomeEvent[] {
   return playerIds.length > 0 ? [{ type: 'bankrupt', playerIds }] : [];
 }
 
-export function detectEvents(previous: TableView, next: TableView): GameEvent[] {
+function holdemEvents(previous: HoldemView, next: HoldemView): GameEvent[] {
   const events: GameEvent[] = [];
   const isNewHand = next.handNumber !== previous.handNumber;
 
@@ -74,4 +79,31 @@ export function detectEvents(previous: TableView, next: TableView): GameEvent[] 
     events.push({ type: 'yourTurn' });
   }
   return events;
+}
+
+function bantingEvents(previous: BantingView, next: BantingView): GameEvent[] {
+  const events: GameEvent[] = [];
+  const isNewRound = next.roundNumber !== previous.roundNumber;
+  const move = next.lastEvent;
+  if (move && move.sequence !== previous.lastEvent?.sequence) {
+    const { playerId, victimId } = move;
+    if (move.kind === 'bomb') events.push({ type: 'bomb', playerId, victimId });
+    else if (move.kind === 'play') {
+      events.push({ type: 'play', playerId, cards: next.pile?.play.cards.length ?? 1 });
+    } else events.push({ type: 'pass', playerId });
+  }
+  if (isNewRound) events.push({ type: 'deal', cards: VISIBLE_DEAL_CARDS });
+  if (next.phase === 'champion' && previous.phase !== 'champion' && next.championId) {
+    events.push({ type: 'champion', playerId: next.championId });
+  }
+  if (next.turnId === next.youId && (isNewRound || previous.turnId !== next.turnId)) {
+    events.push({ type: 'yourTurn' });
+  }
+  return events;
+}
+
+export function detectEvents(previous: RoomView, next: RoomView): GameEvent[] {
+  if (previous.game === 'holdem' && next.game === 'holdem') return holdemEvents(previous, next);
+  if (previous.game === 'banting' && next.game === 'banting') return bantingEvents(previous, next);
+  return [];
 }

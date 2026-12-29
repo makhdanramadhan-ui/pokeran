@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { ClientMessage, PlayerView, TableView } from '../../shared/protocol.ts';
+import type { ClientMessage, HoldemPlayerView, HoldemView } from '../../shared/protocol.ts';
 import { ABSENCE_PENALTY, type Action, type Options } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
 
 interface ControlsProps {
-  view: TableView;
-  you: PlayerView;
+  view: HoldemView;
+  you: HoldemPlayerView;
   send: (message: ClientMessage) => void;
 }
 
@@ -49,7 +49,7 @@ export function Controls({ view, you, send }: ControlsProps) {
   return <div className="controls"><p>{waitingText(view, you)}</p></div>;
 }
 
-function waitingText(view: TableView, you: PlayerView): string {
+function waitingText(view: HoldemView, you: HoldemPlayerView): string {
   if (view.phase === 'champion') return 'Ronde berikutnya mulai sebentar lagi';
   if (!you.inRound) return 'Kamu ikut di ronde berikutnya. Nonton dulu ya';
   if (you.chips === 0 && you.status !== 'allin') {
@@ -67,7 +67,7 @@ function waitingText(view: TableView, you: PlayerView): string {
 
 interface BettingControlsProps {
   options: Options;
-  view: TableView;
+  view: HoldemView;
   act: (action: Action) => void;
 }
 

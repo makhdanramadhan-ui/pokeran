@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { evaluateHand, shuffledDeck, type Card } from './cards.ts';
-import { viewFor } from './protocol.ts';
+import { holdemView } from './protocol.ts';
 import {
   act,
   actOnTimeout,
@@ -171,7 +171,7 @@ test('everyone folding returns the uncalled bet and hides the cards', () => {
   act(table, folder, { kind: 'fold' });
   assert.equal(raiser.chips, 1020);
   assert.deepEqual(table.winners, [{ playerId: raiser.id, amount: 40, hand: null }]);
-  const seen = viewFor(table, folder, null).players.find(({ id }) => id === raiser.id);
+  const seen = holdemView(table, folder, null).players.find(({ id }) => id === raiser.id);
   assert.equal(seen?.cards, null);
 });
 
@@ -179,7 +179,7 @@ test('views never expose the deck, tokens or live opponent cards', () => {
   const table = tableWith(1000, 1000, 1000);
   startNextHand(table, shuffledDeck());
   const you = player(table, 0);
-  const serialized = JSON.stringify(viewFor(table, you, null));
+  const serialized = JSON.stringify(holdemView(table, you, null));
   const hidden = [...table.deck, ...player(table, 1).cards, ...player(table, 2).cards];
   for (const secret of [...hidden, 't0', 't1', 't2']) {
     assert.ok(!serialized.includes(`"${secret}"`));

@@ -19,7 +19,14 @@ import {
 import type { Card } from '../../shared/cards.ts';
 import type { EmoteId } from '../../shared/emotes.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
-import type { PlayerView, TableView } from '../../shared/protocol.ts';
+import type {
+  BantingPlayerView,
+  BantingView,
+  HoldemPlayerView,
+  HoldemView,
+  RoomView,
+  SeatView,
+} from '../../shared/protocol.ts';
 import { highlightedCards } from '../highlights.ts';
 import { DEAL_INTERVAL_MS } from '../timing.ts';
 import { Actor, type Gesture } from './actor.ts';
@@ -27,6 +34,7 @@ import { Animator } from './animator.ts';
 import { CardMesh } from './cards.ts';
 import { createChipStack } from './chips.ts';
 import { Confetti } from './confetti.ts';
+import { dressAsDevil } from './devil.ts';
 import { FloorShow } from './floorShow.ts';
 import {
   clockwiseFromYou,
@@ -49,12 +57,16 @@ export interface SceneLayout {
   seats: Anchor[];
   pot: Anchor;
   status: Anchor;
+  dealer: Anchor;
 }
 
 const BOARD_CARD_WIDTH = 0.76;
 const BOARD_GAP = 0.07;
 const BOARD_Z = 0.12;
 const HAND_CARD_WIDTH = 0.42;
+const FAN_STEP = 0.07;
+const FAN_DEAL_INTERVAL_MS = 32;
+const PILE_REST_MS = 700;
 const SURFACE = TABLE_HEIGHT + 0.012;
 const SEAT_OFFSET = 0.72;
 const HEAD_HEIGHT = 2.35;
@@ -95,7 +107,7 @@ export class CasinoScene {
   private readonly confetti = new Confetti();
   private readonly floorShow = new FloorShow();
   private readonly actors = new Map<string, Actor>();
-  private readonly dealer = new Actor(DEALER_MODEL, false);
+  private readonly dealer = new Actor(DEALER_MODEL, false, dressAsDevil);
   private readonly lamp = new SpotLight('#ffe0ae', 135, 22, 0.72, 0.55, 1.7);
   private readonly beam = buildTurnBeam();
   private readonly boardCards: CardMesh[] = [];
@@ -104,7 +116,7 @@ export class CasinoScene {
   private shape: TableShape = shapeFor(1);
   private potStack: Object3D | null = null;
   private potAmount = 0;
-  private view: TableView | null = null;
+  private view: RoomView | null = null;
   private frame = 0;
   private lastFrameAt = performance.now();
   private slowFrames = 0;
@@ -148,14 +160,24 @@ export class CasinoScene {
     this.renderer.forceContextLoss();
   }
 
-  update(view: TableView): void {
+  update(view: RoomView): void {
     const previous = this.view;
     this.view = view;
-    const players = clockwiseFromYou(view);
-    const orderBefore = previous && clockwiseFromYou(previous).map(({ id }) => id).join();
+    const orderBefore = previous && clockwiseFromYou<SeatView>(previous).map(({ id }) => id).join();
+    const players = clockwiseFromYou<SeatView>(view);
     this.syncActors(players);
     if (orderBefore !== players.map(({ id }) => id).join()) this.arrange();
 
+    if (view.game === 'holdem') {
+      this.updateHoldem(view, previous?.game === 'holdem' ? previous : null);
+    } else {
+      this.updateBanting(view, previous?.game === 'banting' ? previous : null);
+    }
+    this.syncTurn(view, players);
+  }
+
+  private updateHoldem(view: HoldemView, previous: HoldemView | null): void {
+    const players = clockwiseFromYou(view);
     const isTableEmpty = view.phase === 'lobby' || view.phase === 'waiting';
     if (previous?.handNumber !== view.handNumber || isTableEmpty) this.clearTable();
     players.forEach((player, index) => this.syncHand(player, index, players.length, view));
@@ -163,7 +185,13 @@ export class CasinoScene {
     this.syncBoard(view);
     this.syncPot(view);
     this.syncHighlights(view);
-    this.syncTurn(view, players);
+  }
+
+  private updateBanting(view: BantingView, previous: BantingView | null): void {
+    const isNewRound = previous?.roundNumber !== view.roundNumber;
+    if (isNewRound || view.phase === 'lobby') this.clearTable();
+    this.syncPile(view, isNewRound);
+    clockwiseFromYou(view).forEach((player, index) => this.syncFan(player, index, view));
   }
 
   react(event: GameEvent): void {
@@ -176,6 +204,18 @@ export class CasinoScene {
         break;
       case 'move':
         this.reactToMove(event.playerId, event.move);
+        break;
+      case 'play':
+        this.actors.get(event.playerId)?.perform('interact-right');
+        break;
+      case 'pass':
+        this.actors.get(event.playerId)?.perform('emote-no', 2);
+        break;
+      case 'bomb':
+        this.celebrate(event.playerId, 7, 2_000);
+        this.floorShow.start('bomb');
+        this.shakeUntil = performance.now() + 1_100;
+        if (event.victimId) this.actors.get(event.victimId)?.perform('slump', 3);
         break;
       case 'win':
         for (const id of event.playerIds) this.celebrate(id, 3, 0);
@@ -245,7 +285,7 @@ export class CasinoScene {
     const { x, z } = dealerPoint(this.shape, 0.62);
     this.dealer.root.position.set(x, 0.42, z);
 
-    const players = this.view ? clockwiseFromYou(this.view) : [];
+    const players = this.view ? clockwiseFromYou<SeatView>(this.view) : [];
     const angles = seatAngles(Math.max(1, players.length));
     players.forEach(({ id }, index) => {
       const actor = this.actors.get(id);
@@ -259,13 +299,15 @@ export class CasinoScene {
     if (this.view && players.length > 0) this.snapTable(players, angles);
   }
 
-  private snapTable(players: PlayerView[], angles: number[]): void {
+  private snapTable(players: SeatView[], angles: number[]): void {
     players.forEach(({ id }, index) => {
       const actor = this.actors.get(id);
       actor?.cards.forEach((card, slot) => {
         this.animator.cancel(card);
         card.visible = true;
-        card.position.copy(this.handCardPosition(angles[index] as number, slot));
+        card.position.copy(
+          this.handCardPosition(angles[index] as number, slot, actor.cards.length),
+        );
       });
       actor?.chips?.position.copy(this.betPosition(angles[index] as number));
     });
@@ -320,10 +362,11 @@ export class CasinoScene {
       }),
       pot: project(0, TABLE_HEIGHT, BOARD_Z - 1.02),
       status: project(0, TABLE_HEIGHT, BOARD_Z + 0.98),
+      dealer: project(0, 2.3, dealerPoint(this.shape, 0.62).z),
     });
   }
 
-  private syncActors(players: PlayerView[]): void {
+  private syncActors(players: SeatView[]): void {
     const present = new Set(players.map(({ id }) => id));
     for (const [id, actor] of this.actors) {
       if (present.has(id)) continue;
@@ -341,7 +384,7 @@ export class CasinoScene {
   }
 
   private angleOf(playerId: string): number {
-    const players = this.view ? clockwiseFromYou(this.view) : [];
+    const players = this.view ? clockwiseFromYou<SeatView>(this.view) : [];
     const index = players.findIndex(({ id }) => id === playerId);
     return seatAngles(players.length)[index] ?? 0;
   }
@@ -351,9 +394,12 @@ export class CasinoScene {
     return new Vector3(x - 0.2, TABLE_HEIGHT + 0.5, z);
   }
 
-  private handCardPosition(angle: number, slot: number): Vector3 {
+  private handCardPosition(angle: number, slot: number, count: number): Vector3 {
     const { x, z } = pointAt(this.shape, angle, -0.46);
-    return new Vector3(x + (slot - 0.5) * 0.3, SURFACE + slot * 0.012, z);
+    const isFan = this.view?.game === 'banting';
+    const step = isFan ? FAN_STEP : 0.3;
+    const rise = isFan ? 0.004 : 0.012;
+    return new Vector3(x + (slot - (count - 1) / 2) * step, SURFACE + slot * rise, z);
   }
 
   private betPosition(angle: number): Vector3 {
@@ -391,7 +437,7 @@ export class CasinoScene {
     return card;
   }
 
-  private syncHand(player: PlayerView, index: number, count: number, view: TableView): void {
+  private syncHand(player: HoldemPlayerView, index: number, count: number, view: HoldemView): void {
     const actor = this.actors.get(player.id);
     if (!actor) return;
     const isInHand = player.status === 'active' || player.status === 'allin';
@@ -406,7 +452,7 @@ export class CasinoScene {
         const card = this.spawnCard(HAND_CARD_WIDTH);
         actor.cards.push(card);
         this.animator.move(card, {
-          position: this.handCardPosition(angle, slot),
+          position: this.handCardPosition(angle, slot, 2),
           lift: 0.5,
           duration: 380,
           delay: (index + slot * count) * DEAL_INTERVAL_MS,
@@ -421,7 +467,7 @@ export class CasinoScene {
       if (!face || card.face) return;
       card.showFace(face);
       this.animator.move(card, {
-        position: this.handCardPosition(angle, slot),
+        position: this.handCardPosition(angle, slot, 2),
         rotation: FACE_UP,
         scale: HAND_CARD_WIDTH * 1.2,
         lift: 0.45,
@@ -431,7 +477,68 @@ export class CasinoScene {
     });
   }
 
-  private syncBet(player: PlayerView, bet: number): void {
+  private syncFan(player: BantingPlayerView, index: number, view: BantingView): void {
+    const actor = this.actors.get(player.id);
+    if (!actor) return;
+    const angle = this.angleOf(player.id);
+    const isDealing = actor.cards.length === 0;
+    const isRevealed =
+      view.phase !== 'champion' || !player.cards || actor.cards.every(({ face }) => face);
+    if (!isDealing && actor.cards.length === player.cardCount && isRevealed) return;
+
+    actor.cards
+      .splice(player.cardCount)
+      .forEach((card, slot) => this.discard(card, slot * 30));
+    while (actor.cards.length < player.cardCount) actor.cards.push(this.spawnCard(HAND_CARD_WIDTH));
+
+    actor.cards.forEach((card, slot) => {
+      const face = view.phase === 'champion' ? player.cards?.[slot] : undefined;
+      if (face) card.showFace(face);
+      this.animator.move(card, {
+        position: this.handCardPosition(angle, slot, player.cardCount),
+        ...(face && { rotation: FACE_UP }),
+        lift: isDealing || face ? 0.4 : 0,
+        duration: 320,
+        delay: isDealing ? (slot * view.players.length + index) * FAN_DEAL_INTERVAL_MS : 0,
+      });
+    });
+  }
+
+  private syncPile(view: BantingView, isNewRound: boolean): void {
+    const { pile, lastEvent } = view;
+    if (!pile) {
+      for (const card of this.boardCards.splice(0)) this.discard(card, PILE_REST_MS);
+      return;
+    }
+    const isSamePlay =
+      this.boardCards.length === pile.play.cards.length &&
+      this.boardCards.every((card, slot) => card.face === pile.play.cards[slot]);
+    if (isSamePlay) return;
+
+    for (const card of this.boardCards.splice(0)) this.discard(card, 0);
+    const played = lastEvent?.kind === 'play' || lastEvent?.kind === 'bomb';
+    const fan = played && !isNewRound ? this.actors.get(pile.playerId)?.cards : undefined;
+    const { cards } = pile.play;
+    cards.forEach((face, slot) => {
+      const card = fan?.pop() ?? this.spawnCard(BOARD_CARD_WIDTH);
+      card.showFace(face);
+      this.boardCards.push(card);
+      this.animator.move(card, {
+        position: new Vector3(
+          (slot - (cards.length - 1) / 2) * (BOARD_CARD_WIDTH + BOARD_GAP),
+          SURFACE + 0.16,
+          BOARD_Z,
+        ),
+        rotation: BOARD_POSE,
+        scale: BOARD_CARD_WIDTH,
+        lift: 0.6,
+        duration: 420,
+        delay: slot * 70,
+      });
+    });
+  }
+
+  private syncBet(player: HoldemPlayerView, bet: number): void {
     const actor = this.actors.get(player.id);
     if (!actor || actor.bet === bet) return;
     const { chips } = actor;
@@ -467,7 +574,7 @@ export class CasinoScene {
     });
   }
 
-  private syncPot(view: TableView): void {
+  private syncPot(view: HoldemView): void {
     const isPaidOut = view.phase !== 'betting' && view.phase !== 'runout';
     const loose = view.phase === 'betting' ? view.players.reduce((sum, { bet }) => sum + bet, 0) : 0;
     const amount = isPaidOut ? 0 : view.pot - loose;
@@ -493,7 +600,7 @@ export class CasinoScene {
     this.potAmount = amount;
   }
 
-  private syncBoard(view: TableView): void {
+  private syncBoard(view: HoldemView): void {
     const start = this.boardCards.length;
     view.board.slice(start).forEach((face, offset) => {
       const slot = start + offset;
@@ -510,13 +617,13 @@ export class CasinoScene {
     });
   }
 
-  private syncHighlights(view: TableView): void {
+  private syncHighlights(view: HoldemView): void {
     const highlighted = new Set<Card>(highlightedCards(view));
     const cards = [...this.boardCards, ...[...this.actors.values()].flatMap((actor) => actor.cards)];
     for (const card of cards) card.setHighlighted(card.face !== null && highlighted.has(card.face));
   }
 
-  private syncTurn(view: TableView, players: PlayerView[]): void {
+  private syncTurn(view: RoomView, players: SeatView[]): void {
     const index = players.findIndex(({ id }) => id === view.turnId);
     this.beam.visible = index >= 0;
     if (index < 0) return;

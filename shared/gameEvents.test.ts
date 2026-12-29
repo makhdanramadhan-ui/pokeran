@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shuffledDeck, type Card } from './cards.ts';
 import { detectEvents, type GameEvent } from './gameEvents.ts';
-import { viewFor } from './protocol.ts';
+import { holdemView } from './protocol.ts';
 import {
   act,
   addPlayer,
@@ -28,7 +28,7 @@ class Recorder {
   }
 
   private capture() {
-    return structuredClone(viewFor(this.table, this.player(0), null));
+    return structuredClone(holdemView(this.table, this.player(0), null));
   }
 
   player(index: number): Player {

@@ -1,7 +1,9 @@
 import { evaluateHand, type Card } from './cards.ts';
+import { GAMES } from './games.ts';
+import { clockwise, isPresent, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 10;
+export const MAX_PLAYERS = GAMES.holdem.capacity;
 export const STARTING_CHIPS = 1000;
 export const BIG_BLINDS = [20, 40, 60, 100, 200, 400, 800] as const;
 export const HANDS_PER_BLIND_LEVEL = 8;
@@ -11,22 +13,12 @@ export const MAX_TIMEOUTS = 2;
 export type Phase = 'lobby' | 'waiting' | 'betting' | 'runout' | 'result' | 'champion';
 export type Street = 'preflop' | 'flop' | 'turn' | 'river';
 export type Status = 'idle' | 'active' | 'folded' | 'allin';
-export type VoiceState = 'off' | 'muted' | 'live';
 export type Move = 'blind' | 'check' | 'call' | 'bet' | 'raise' | 'allin' | 'fold' | 'leave';
 
-export interface Player {
-  id: string;
-  token: string;
-  name: string;
-  seat: number;
+export interface Player extends SeatedPlayer {
   chips: number;
-  points: number;
   inRound: boolean;
-  timeouts: number;
-  voice: VoiceState;
   wentAllIn: boolean;
-  disconnectedAt: number | null;
-  away: boolean;
   left: boolean;
   status: Status;
   cards: Card[];
@@ -50,6 +42,7 @@ export interface Winner {
 }
 
 export interface Table {
+  game: 'holdem';
   phase: Phase;
   street: Street;
   handNumber: number;
@@ -91,6 +84,7 @@ const NEXT_STREET: Record<Street, { street: Street; cards: number } | null> = {
 
 export function createTable(): Table {
   return {
+    game: 'holdem',
     phase: 'lobby',
     street: 'preflop',
     handNumber: 0,
@@ -117,7 +111,7 @@ export const isContender = (player: Player) =>
   player.status === 'active' || player.status === 'allin';
 
 export const isReady = (player: Player) =>
-  player.disconnectedAt === null && !player.away && !player.left;
+  isPresent(player) && !player.left;
 
 const isAlive = (player: Player) => player.inRound && player.chips > 0 && !player.left;
 
@@ -127,32 +121,14 @@ export const isHandRunning = (table: Table) =>
 export const potOf = (table: Table) =>
   table.players.reduce((total, player) => total + player.committed, 0);
 
-function clockwise(players: Player[], fromSeat: number): Player[] {
-  const distance = (player: Player) => (player.seat - fromSeat - 1 + MAX_PLAYERS) % MAX_PLAYERS;
-  return players.toSorted((a, b) => distance(a) - distance(b));
-}
-
-export function addPlayer(
-  table: Table,
-  identity: { id: string; token: string; name: string },
-): Player | null {
-  const seats = new Set(table.players.map((player) => player.seat));
-  const seat = Array.from({ length: MAX_PLAYERS }, (_, index) => index).find(
-    (index) => !seats.has(index),
-  );
-  if (seat === undefined) return null;
-
+export function addPlayer(table: Table, identity: Identity): Player | null {
+  const seated = takeSeat(table.players, MAX_PLAYERS, identity);
+  if (!seated) return null;
   const player: Player = {
-    ...identity,
-    seat,
+    ...seated,
     chips: table.roundRunning ? 0 : STARTING_CHIPS,
-    points: 0,
     inRound: false,
-    timeouts: 0,
-    voice: 'off',
     wentAllIn: false,
-    disconnectedAt: null,
-    away: false,
     left: false,
     status: 'idle',
     cards: [],

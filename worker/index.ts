@@ -1,4 +1,5 @@
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../shared/protocol.ts';
+import { isGameId } from '../shared/games.ts';
 import { LOBBY_NAME, type Env } from './room.ts';
 
 export { Lobby } from './lobby.ts';
@@ -45,11 +46,12 @@ async function iceServersForPlayer(request: Request, env: Env, code: string): Pr
 }
 
 async function createRoom(request: Request, env: Env): Promise<Response> {
-  const body = await request.json<{ listed?: unknown } | null>().catch(() => null);
+  const body = await request.json<{ listed?: unknown; game?: unknown } | null>().catch(() => null);
   const listed = body?.listed === true;
+  const game = isGameId(body?.game) ? body.game : 'holdem';
   for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
     const code = randomCode();
-    if (await env.ROOMS.getByName(code).create(code, listed)) {
+    if (await env.ROOMS.getByName(code).create(code, listed, game)) {
       return Response.json({ code }, { status: 201 });
     }
   }

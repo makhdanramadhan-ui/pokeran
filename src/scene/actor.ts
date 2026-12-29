@@ -23,18 +23,23 @@ export class Actor {
   private current: AnimationAction | null = null;
   private bounceUntil = 0;
 
-  constructor(model: string, isSeated: boolean) {
+  constructor(model: string, isSeated: boolean, dress?: (character: Object3D) => void) {
     this.root.add(this.body);
     if (isSeated) {
       const stool = buildStool();
       stool.position.y = SEAT_HEIGHT;
       this.root.add(stool);
     }
-    void this.load(model, isSeated);
+    void this.load(model, isSeated, dress);
   }
 
-  private async load(model: string, isSeated: boolean): Promise<void> {
+  private async load(
+    model: string,
+    isSeated: boolean,
+    dress?: (character: Object3D) => void,
+  ): Promise<void> {
     const [character, clips] = await Promise.all([createCharacter(model), loadClips()]);
+    dress?.(character);
     character.scale.setScalar(CHARACTER_SCALE);
     if (isSeated) character.position.y = SEAT_HEIGHT + SIT_DROP - 0.33;
     this.body.add(character);

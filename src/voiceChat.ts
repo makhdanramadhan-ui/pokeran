@@ -1,5 +1,5 @@
-import type { TableView } from '../shared/protocol.ts';
-import type { VoiceState } from '../shared/table.ts';
+import type { TableSeats } from '../shared/protocol.ts';
+import type { VoiceState } from '../shared/seating.ts';
 import { gameAudio } from './audio/gameAudio.ts';
 import type { RoomConnection } from './roomConnection.ts';
 
@@ -38,7 +38,7 @@ export class VoiceChat {
   private iceServers: RTCIceServer[] = [];
   private microphone: MediaStream | null = null;
   private microphoneMeter: AnalyserNode | null = null;
-  private view: TableView | null = null;
+  private view: TableSeats | null = null;
   private readonly lastHeardAt = new Map<string, number>();
   private meterTimer: number | undefined;
   private unsubscribe: (() => void) | undefined;
@@ -102,7 +102,7 @@ export class VoiceChat {
     this.setState('off', null);
   }
 
-  sync(view: TableView, isOnline: boolean): void {
+  sync(view: TableSeats, isOnline: boolean): void {
     this.view = view;
     const { state } = this.snapshot;
     if (state === 'off') return;

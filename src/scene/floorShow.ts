@@ -14,6 +14,7 @@ const FADE_MS = 350;
 const SHOWS = {
   allIn: { colors: ['#8b2be2', '#ffc53a'], durationMs: 3_200, spin: 1.5, pulse: 90 },
   win: { colors: ['#ffc53a', '#1fae68'], durationMs: 3_600, spin: 1, pulse: 160 },
+  bomb: { colors: ['#ff5a1f', '#ffc53a'], durationMs: 2_800, spin: 2.2, pulse: 60 },
   lose: { colors: ['#18244f', '#e01e37'], durationMs: 3_600, spin: -0.45, pulse: 240 },
 } as const;
 

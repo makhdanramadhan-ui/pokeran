@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { RoomSummary } from '../../shared/protocol.ts';
-import { MAX_PLAYERS } from '../../shared/table.ts';
+import { GAMES } from '../../shared/games.ts';
 
 const REFRESH_MS = 5_000;
 
@@ -74,17 +74,18 @@ export function RoomList({ onJoin }: { onJoin: (code: string) => void }) {
 }
 
 function RoomRow({ room, onJoin }: { room: RoomSummary; onJoin: (code: string) => void }) {
-  const isFull = room.players.length >= MAX_PLAYERS;
+  const { name, capacity } = GAMES[room.game];
+  const isFull = room.players.length >= capacity;
   return (
     <li className="room-row">
       <div className="room-row-info">
         <p className="room-row-title">
           <strong>{room.code}</strong>
-          <span>{room.players.length}/{MAX_PLAYERS} orang</span>
+          <span>{room.players.length}/{capacity} orang</span>
         </p>
         <p className="room-row-players">{room.players.join(', ')}</p>
         <p className="room-row-status">
-          {room.playing ? `Lagi main, ronde ${room.roundNumber}` : 'Nunggu pemain'}
+          {name}, {room.playing ? `lagi main ronde ${room.roundNumber}` : 'nunggu pemain'}
         </p>
       </div>
       <button

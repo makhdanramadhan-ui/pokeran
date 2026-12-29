@@ -4,14 +4,14 @@ import {
   type ClientMessage,
   type RejectReason,
   type ServerMessage,
-  type TableView,
+  type RoomView,
 } from '../shared/protocol.ts';
 import type { EmoteId } from '../shared/emotes.ts';
 import { detectEvents, type GameEvent } from '../shared/gameEvents.ts';
 import { clearToken, loadName, loadToken, saveToken } from './storage.ts';
 
 export type RoomEvent =
-  | { type: 'game'; events: GameEvent[]; view: TableView }
+  | { type: 'game'; events: GameEvent[]; view: RoomView }
   | { type: 'emote'; playerId: string; emote: EmoteId }
   | { type: 'signal'; from: string; data: string };
 
@@ -20,7 +20,7 @@ export type RoomSnapshot =
   | { status: 'connecting' }
   | { status: 'rejected'; reason: Exclude<RejectReason, 'session_expired'> }
   | { status: 'replaced' }
-  | { status: 'playing'; view: TableView; revision: number; online: boolean };
+  | { status: 'playing'; view: RoomView; revision: number; online: boolean };
 
 const PING_INTERVAL_MS = 15_000;
 const PONG_TIMEOUT_MS = 5_000;

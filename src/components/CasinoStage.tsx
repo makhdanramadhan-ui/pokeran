@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { TableView } from '../../shared/protocol.ts';
+import type { RoomView } from '../../shared/protocol.ts';
 import { scheduleEvents } from '../eventSchedule.ts';
 import type { RoomConnection } from '../roomConnection.ts';
 import type { CasinoScene, SceneLayout } from '../scene/CasinoScene.ts';
 import { seatAngles } from '../scene/layout.ts';
 
 interface CasinoStageProps {
-  view: TableView;
+  view: RoomView;
   connection: RoomConnection;
   children: (layout: SceneLayout, is3D: boolean) => ReactNode;
 }
@@ -19,6 +19,7 @@ function flatLayout(count: number): SceneLayout {
     })),
     pot: { x: 50, y: 34 },
     status: { x: 50, y: 66 },
+    dealer: { x: 50, y: 6 },
   };
 }
 

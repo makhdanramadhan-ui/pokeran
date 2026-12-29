@@ -3,7 +3,8 @@ import { MAX_NAME_LENGTH } from '../../shared/protocol.ts';
 import { navigate } from '../navigation.ts';
 import { RoomConnection } from '../roomConnection.ts';
 import { loadName, saveName } from '../storage.ts';
-import { Table } from './Table.tsx';
+import { BantingTable } from './BantingTable.tsx';
+import { HoldemTable } from './HoldemTable.tsx';
 
 export function Room({ code }: { code: string }) {
   const [connection] = useState(
@@ -21,16 +22,15 @@ export function Room({ code }: { code: string }) {
   }, [connection]);
 
   switch (snapshot.status) {
-    case 'playing':
-      return (
-        <Table
-          code={code}
-          view={snapshot.view}
-          revision={snapshot.revision}
-          online={snapshot.online}
-          connection={connection}
-        />
+    case 'playing': {
+      const { view, revision, online } = snapshot;
+      const room = { code, revision, online, connection };
+      return view.game === 'banting' ? (
+        <BantingTable {...room} view={view} />
+      ) : (
+        <HoldemTable {...room} view={view} />
       );
+    }
     case 'connecting':
       return <main className="notice" aria-busy="true"><p>Menuju meja {code}…</p></main>;
     case 'needs_name':
@@ -51,7 +51,7 @@ export function Room({ code }: { code: string }) {
           <h1>{snapshot.reason === 'full' ? 'Mejanya penuh' : 'Meja nggak ketemu'}</h1>
           <p>
             {snapshot.reason === 'full'
-              ? 'Sudah ada 10 pemain di meja ini. Coba lagi nanti atau buat meja baru.'
+              ? 'Semua kursi di meja ini keisi. Coba lagi nanti atau buat meja baru.'
               : `Kode ${code} salah atau mejanya sudah ditutup.`}
           </p>
           <button className="button button-primary" onClick={() => navigate('/')}>

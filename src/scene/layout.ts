@@ -1,5 +1,5 @@
-import type { PlayerView, TableView } from '../../shared/protocol.ts';
-import { MAX_PLAYERS } from '../../shared/table.ts';
+import type { SeatView, TableSeats } from '../../shared/protocol.ts';
+import { MAX_SEATS } from '../../shared/seating.ts';
 
 export interface TableShape {
   radiusX: number;
@@ -18,9 +18,9 @@ const PORTRAIT_ASPECT_LIMIT = 1.2;
 export const isPortrait = (aspect: number) => aspect < PORTRAIT_ASPECT_LIMIT;
 export const shapeFor = (aspect: number) => (isPortrait(aspect) ? PORTRAIT : LANDSCAPE);
 
-export function clockwiseFromYou(view: TableView): PlayerView[] {
+export function clockwiseFromYou<T extends SeatView>(view: TableSeats<T>): T[] {
   const yourSeat = view.players.find((player) => player.id === view.youId)?.seat ?? 0;
-  const distance = (player: PlayerView) => (player.seat - yourSeat + MAX_PLAYERS) % MAX_PLAYERS;
+  const distance = (player: T) => (player.seat - yourSeat + MAX_SEATS) % MAX_SEATS;
   return view.players.toSorted((a, b) => distance(a) - distance(b));
 }
 

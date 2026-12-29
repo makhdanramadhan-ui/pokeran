@@ -1,5 +1,8 @@
-import type { Card } from './cards.ts';
+import { HAND_SIZE, type BantingEvent, type BantingPlayer, type BantingStatus, type BantingTable, type Play } from './banting.ts';
+import { isCard, type Card } from './cards.ts';
 import { isEmoteId, type EmoteId } from './emotes.ts';
+import type { GameId } from './games.ts';
+import type { SeatedPlayer, VoiceState } from './seating.ts';
 import {
   isContender,
   optionsFor,
@@ -13,7 +16,6 @@ import {
   type Street,
   type Table,
   type TableEvent,
-  type VoiceState,
   type Winner,
 } from './table.ts';
 
@@ -28,6 +30,8 @@ export type ClientMessage =
   | { type: 'join'; name: string; token: string | null }
   | { type: 'start' }
   | { type: 'act'; action: Action }
+  | { type: 'play'; cards: Card[] }
+  | { type: 'pass' }
   | { type: 'back' }
   | { type: 'leave' }
   | { type: 'emote'; emote: EmoteId }
@@ -36,6 +40,7 @@ export type ClientMessage =
 
 export interface RoomSummary {
   code: string;
+  game: GameId;
   players: string[];
   playing: boolean;
   roundNumber: number;
@@ -46,20 +51,28 @@ export type RejectReason = 'not_found' | 'full' | 'session_expired';
 export type ServerMessage =
   | { type: 'joined'; token: string }
   | { type: 'rejected'; reason: RejectReason }
-  | { type: 'table'; view: TableView }
+  | { type: 'table'; view: RoomView }
   | { type: 'emote'; playerId: string; emote: EmoteId }
   | { type: 'signal'; from: string; data: string };
 
-export interface PlayerView {
+export interface TimerView {
+  remaining: number;
+  total: number;
+}
+
+export interface SeatView {
   id: string;
   name: string;
   seat: number;
-  chips: number;
   points: number;
-  inRound: boolean;
   connected: boolean;
   away: boolean;
   voice: VoiceState;
+}
+
+export interface HoldemPlayerView extends SeatView {
+  chips: number;
+  inRound: boolean;
   wentAllIn: boolean;
   status: Status;
   cards: Card[] | null;
@@ -67,7 +80,8 @@ export interface PlayerView {
   lastMove: Move | null;
 }
 
-export interface TableView {
+export interface HoldemView {
+  game: 'holdem';
   youId: string;
   phase: Phase;
   street: Street;
@@ -78,19 +92,58 @@ export interface TableView {
   championId: string | null;
   lastEvent: TableEvent | null;
   buttonSeat: number;
-  players: PlayerView[];
+  players: HoldemPlayerView[];
   board: Card[];
   pot: number;
   currentBet: number;
   turnId: string | null;
   winners: Winner[];
   options: Options | null;
-  timer: { remaining: number; total: number } | null;
+  timer: TimerView | null;
 }
 
-export function viewFor(table: Table, you: Player, timer: TableView['timer']): TableView {
+export interface BantingPlayerView extends SeatView {
+  status: BantingStatus;
+  cardCount: number;
+  cards: Card[] | null;
+  lastMove: string | null;
+}
+
+export interface BantingView {
+  game: 'banting';
+  youId: string;
+  phase: BantingTable['phase'];
+  roundNumber: number;
+  championId: string | null;
+  lastEvent: BantingEvent | null;
+  players: BantingPlayerView[];
+  pile: { playerId: string; play: Play } | null;
+  mustInclude: Card | null;
+  turnId: string | null;
+  timer: TimerView | null;
+}
+
+export type RoomView = HoldemView | BantingView;
+
+export interface TableSeats<T extends SeatView = SeatView> {
+  youId: string;
+  players: T[];
+}
+
+const seatView = (player: SeatedPlayer): SeatView => ({
+  id: player.id,
+  name: player.name,
+  seat: player.seat,
+  points: player.points,
+  connected: player.disconnectedAt === null,
+  away: player.away,
+  voice: player.voice,
+});
+
+export function holdemView(table: Table, you: Player, timer: TimerView | null): HoldemView {
   const revealAll = table.phase === 'runout' || table.showdown;
   return {
+    game: 'holdem',
     youId: you.id,
     phase: table.phase,
     street: table.street,
@@ -102,15 +155,9 @@ export function viewFor(table: Table, you: Player, timer: TableView['timer']): T
     lastEvent: table.lastEvent,
     buttonSeat: table.buttonSeat,
     players: table.players.map((player) => ({
-      id: player.id,
-      name: player.name,
-      seat: player.seat,
+      ...seatView(player),
       chips: player.chips,
-      points: player.points,
       inRound: player.inRound,
-      connected: player.disconnectedAt === null,
-      away: player.away,
-      voice: player.voice,
       wentAllIn: player.wentAllIn,
       status: player.status,
       cards: player === you || (revealAll && isContender(player)) ? player.cards : null,
@@ -123,6 +170,32 @@ export function viewFor(table: Table, you: Player, timer: TableView['timer']): T
     turnId: table.turnId,
     winners: table.winners,
     options: optionsFor(table, you),
+    timer,
+  };
+}
+
+export function bantingView(
+  table: BantingTable,
+  you: BantingPlayer,
+  timer: TimerView | null,
+): BantingView {
+  return {
+    game: 'banting',
+    youId: you.id,
+    phase: table.phase,
+    roundNumber: table.roundNumber,
+    championId: table.championId,
+    lastEvent: table.lastEvent,
+    players: table.players.map((player) => ({
+      ...seatView(player),
+      status: player.status,
+      cardCount: player.hand.length,
+      cards: player === you || table.phase === 'champion' ? player.hand : null,
+      lastMove: player.lastMove,
+    })),
+    pile: table.pile,
+    mustInclude: table.turnId === you.id ? table.mustInclude : null,
+    turnId: table.turnId,
     timer,
   };
 }
@@ -174,7 +247,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return typeof value.to === 'string' && typeof value.data === 'string'
         ? { type: 'signal', to: value.to, data: value.data }
         : null;
+    case 'play':
+      return Array.isArray(value.cards) && value.cards.length <= HAND_SIZE && value.cards.every(isCard)
+        ? { type: 'play', cards: value.cards }
+        : null;
     case 'start':
+    case 'pass':
     case 'back':
     case 'leave':
       return { type: value.type };

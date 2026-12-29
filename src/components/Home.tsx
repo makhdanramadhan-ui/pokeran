@@ -1,17 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import type { Card } from '../../shared/cards.ts';
 import { MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '../../shared/protocol.ts';
+import { GAMES, type GameId } from '../../shared/games.ts';
 import { navigate } from '../navigation.ts';
-import { loadLastRoom, loadName, saveName } from '../storage.ts';
+import { loadLastRoom, loadName, saveGame, saveName } from '../storage.ts';
+import { GamePicker } from './GamePicker.tsx';
 import { InstallButton } from './InstallButton.tsx';
-import { PlayingCard } from './PlayingCard.tsx';
 import { RoomList } from './RoomList.tsx';
 import { SoundSettings } from './SoundSettings.tsx';
 import { TutorialButton } from './Tutorial.tsx';
 
-const FAN: Card[] = ['Ts', 'Jh', 'Qc', 'Kd', 'As'];
-
-export function Home() {
+export function Home({ initialGame }: { initialGame: GameId }) {
+  const [game, setGame] = useState(initialGame);
   const [name, setName] = useState(loadName);
   const [lastRoom] = useState(loadLastRoom);
   const [code, setCode] = useState('');
@@ -27,7 +26,7 @@ export function Home() {
     try {
       const response = await fetch('/api/rooms', {
         method: 'POST',
-        body: JSON.stringify({ listed }),
+        body: JSON.stringify({ listed, game }),
       });
       if (!response.ok) throw new Error(`Room creation failed with ${response.status}`);
       const room = (await response.json()) as { code: string };
@@ -36,6 +35,11 @@ export function Home() {
       setFailed(true);
       setCreating(false);
     }
+  }
+
+  function chooseGame(chosen: GameId) {
+    saveGame(chosen);
+    setGame(chosen);
   }
 
   function joinRoom(roomCode: string) {
@@ -51,14 +55,11 @@ export function Home() {
 
   return (
     <main className="home">
-      <div className="home-tools"><SoundSettings /><TutorialButton /></div>
+      <div className="home-tools"><SoundSettings /><TutorialButton game={game} /></div>
       <div className="home-main">
-        <div className="fan" aria-hidden="true">
-          {FAN.map((card) => <PlayingCard key={card} card={card} />)}
-        </div>
         <h1>Pokeran Yuk!</h1>
         <p className="home-intro">
-          Texas Hold'em bareng teman, 2 sampai 10 orang. Tanpa login, chipnya gratis.
+          Main kartu bareng teman. Tanpa login, tanpa uang asli.
         </p>
         <div className="home-forms">
           {lastRoom && (
@@ -71,6 +72,7 @@ export function Home() {
             </button>
           )}
           <form onSubmit={createRoom}>
+            <GamePicker selected={game} onSelect={chooseGame} />
             <label htmlFor="name">Nama kamu</label>
             <input
               id="name"
@@ -90,7 +92,7 @@ export function Home() {
               Tampilkan di daftar meja
             </label>
             <button className="button button-primary" disabled={creating}>
-              {creating ? 'Menyiapkan meja…' : 'Buat meja'}
+              {creating ? 'Menyiapkan meja…' : `Buat meja ${GAMES[game].name}`}
             </button>
             {failed && <p role="alert">Meja gagal dibuat. Cek koneksi, lalu coba lagi.</p>}
           </form>
@@ -113,6 +115,9 @@ export function Home() {
             </div>
           </form>
           <InstallButton />
+          <p className="haram-note">
+            Bandarnya sengaja iblis, biar inget: <strong>judi beneran itu haram.</strong>
+          </p>
         </div>
       </div>
       <RoomList onJoin={joinRoom} />

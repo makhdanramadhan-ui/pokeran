@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ClientMessage, PlayerView, TableView } from '../../shared/protocol.ts';
-import type { Action, Options } from '../../shared/table.ts';
+import { ABSENCE_PENALTY, type Action, type Options } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
 
 interface ControlsProps {
@@ -24,7 +24,7 @@ export function Controls({ view, you, send }: ControlsProps) {
   if (you.away) {
     return (
       <div className="controls">
-        <p>Kamu lagi istirahat karena waktunya habis.</p>
+        <p>Kamu lagi istirahat. Tiap putaran chip kamu berkurang {ABSENCE_PENALTY}.</p>
         <button className="button button-primary" onClick={() => send({ type: 'back' })}>
           Main lagi
         </button>
@@ -55,7 +55,11 @@ function waitingText(view: TableView, you: PlayerView): string {
   if (you.chips === 0 && you.status !== 'allin') {
     return 'Chip kamu habis. Tunggu sampai ronde ini ada juaranya';
   }
+  if (view.phase === 'waiting') {
+    return `Lawan lagi putus. Chipnya berkurang ${ABSENCE_PENALTY} tiap 10 detik sampai dia balik`;
+  }
   if (view.phase === 'result') return 'Kartu berikutnya dibagi sebentar lagi';
+  if (you.status === 'idle') return 'Kamu langsung ikut di pembagian kartu berikutnya';
   if (you.status === 'folded') return 'Kamu fold. Tunggu kartu berikutnya';
   if (you.status === 'allin') return 'Kamu all-in';
   return 'Tunggu giliran kamu';
@@ -98,7 +102,7 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
               aria-label="Jumlah taruhan"
               min={raise.min}
               max={raise.max}
-              step={raise.max - raise.min > view.bigBlind ? view.bigBlind / 2 : 1}
+              step={raise.max - raise.min > view.bigBlind ? view.bigBlind : 1}
               value={amount}
               onChange={(event) => setAmount(event.target.valueAsNumber)}
             />

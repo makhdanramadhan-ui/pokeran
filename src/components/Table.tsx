@@ -147,7 +147,10 @@ export function Table({ code, view, revision, online, connection }: TableProps) 
         </div>
       )}
 
-      <section className={`dock ${isYourTurn ? 'dock-turn' : ''}`} aria-label="Kartu dan pilihan kamu">
+      <section
+        className={`dock ${isYourTurn ? 'dock-turn' : ''} ${view.phase === 'lobby' ? 'dock-compact' : ''}`}
+        aria-label="Kartu dan pilihan kamu"
+      >
         {isYourTurn && view.timer && <TurnTimer key={revision} timer={view.timer} />}
         <div className="dock-tools">
           <EmotePicker connection={connection} />
@@ -194,6 +197,8 @@ function statusText(view: TableView): string {
     case 'lobby':
       if (view.roundRunning) return 'Ronde dijeda';
       return view.players.length < 2 ? 'Ajak minimal 1 teman' : 'Semua siap? Mulai aja';
+    case 'waiting':
+      return 'Nunggu yang putus balik';
     case 'betting':
       return view.turnId === view.youId ? 'Giliran kamu' : `Giliran ${playerName(view, view.turnId)}`;
     case 'runout':

@@ -21,6 +21,7 @@ import {
   isHandRunning,
   MAX_PLAYERS,
   removePlayer,
+  resumeRound,
   startNextHand,
   type Player,
   type Table,
@@ -50,6 +51,7 @@ interface RoomState {
 
 const TURN_MS = 10_000;
 const AWAY_TURN_MS = 2_000;
+const WAITING_MS = 10_000;
 const RUNOUT_MS = 1_600;
 const RESULT_MS = 8_000;
 const CHAMPION_MS = 10_000;
@@ -152,6 +154,7 @@ export class Room extends DurableObject<Env> {
       if (table.phase === 'betting') actOnTimeout(table);
       else if (table.phase === 'runout') dealRunout(table);
       else startNextHand(table, shuffledDeck());
+      this.state.timer = null;
     }
     await this.commit(this.state);
   }
@@ -171,6 +174,7 @@ export class Room extends DurableObject<Env> {
       returning.timeouts = 0;
       returning.voice = 'off';
       this.attach(socket, returning);
+      resumeRound(table, returning, shuffledDeck());
       return true;
     }
     if (!name) {
@@ -207,6 +211,7 @@ export class Room extends DurableObject<Env> {
       case 'back':
         player.away = false;
         player.timeouts = 0;
+        resumeRound(table, player, shuffledDeck());
         break;
       case 'voice':
         player.voice = message.state;
@@ -290,6 +295,7 @@ export class Room extends DurableObject<Env> {
 
   private durationOf(table: Table): number | null {
     if (table.phase === 'lobby') return null;
+    if (table.phase === 'waiting') return WAITING_MS;
     if (table.phase === 'runout') return RUNOUT_MS;
     if (table.phase === 'result') return RESULT_MS;
     if (table.phase === 'champion') return CHAMPION_MS;

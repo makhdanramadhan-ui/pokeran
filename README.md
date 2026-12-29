@@ -14,7 +14,7 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 - Orang terakhir yang masih punya chip dapat 1 poin di leaderboard meja. Ronde berikutnya mulai otomatis, tanpa batas.
 - Pemain yang baru gabung di tengah ronde ikut mulai ronde berikutnya.
 - Blind mulai 10/20 dan naik tiap 8 kali bagi kartu supaya ronde ada ujungnya.
-- Pemain yang tidak aktif selama 5 kali bagi kartu berturut-turut dianggap gugur.
+- Pemain yang putus atau istirahat dilewati dan kehilangan 100 chip tiap kali bagi kartu. Begitu balik, ia langsung ikut pembagian berikutnya. Kalau lawan yang tersisa cuma satu dan sedang putus, potongannya jalan tiap 10 detik.
 - Meja yang buka tampil di halaman depan beserta jumlah dan nama pemainnya. Hilangkan centang "Tampilkan di daftar meja" waktu membuat meja kalau mau privat.
 - Waktu berpikir 10 detik. Lewat dari itu otomatis check atau fold. Dua kali berturut-turut, pemain dianggap istirahat sampai menekan "Main lagi".
 - Kalau koneksi putus, kursi dan chip tetap tersimpan di browser yang sama.

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { Card } from '../../shared/cards.ts';
 import { MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '../../shared/protocol.ts';
 import { navigate } from '../navigation.ts';
-import { loadName, saveName } from '../storage.ts';
+import { loadLastRoom, loadName, saveName } from '../storage.ts';
 import { InstallButton } from './InstallButton.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { RoomList } from './RoomList.tsx';
@@ -13,6 +13,7 @@ const FAN: Card[] = ['Ts', 'Jh', 'Qc', 'Kd', 'As'];
 
 export function Home() {
   const [name, setName] = useState(loadName);
+  const [lastRoom] = useState(loadLastRoom);
   const [code, setCode] = useState('');
   const [listed, setListed] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -60,6 +61,15 @@ export function Home() {
           Texas Hold'em bareng teman, 2 sampai 10 orang. Tanpa login, chipnya gratis.
         </p>
         <div className="home-forms">
+          {lastRoom && (
+            <button
+              type="button"
+              className="button button-call"
+              onClick={() => navigate(`/meja/${lastRoom}`)}
+            >
+              Balik ke meja {lastRoom}
+            </button>
+          )}
           <form onSubmit={createRoom}>
             <label htmlFor="name">Nama kamu</label>
             <input

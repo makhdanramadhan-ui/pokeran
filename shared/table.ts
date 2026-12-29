@@ -5,10 +5,10 @@ export const MAX_PLAYERS = 10;
 export const STARTING_CHIPS = 1000;
 export const BIG_BLINDS = [20, 40, 60, 100, 200, 400, 800] as const;
 export const HANDS_PER_BLIND_LEVEL = 8;
-export const MAX_MISSED_HANDS = 5;
+export const ABSENCE_PENALTY = 100;
 export const MAX_TIMEOUTS = 2;
 
-export type Phase = 'lobby' | 'betting' | 'runout' | 'result' | 'champion';
+export type Phase = 'lobby' | 'waiting' | 'betting' | 'runout' | 'result' | 'champion';
 export type Street = 'preflop' | 'flop' | 'turn' | 'river';
 export type Status = 'idle' | 'active' | 'folded' | 'allin';
 export type VoiceState = 'off' | 'muted' | 'live';
@@ -22,7 +22,6 @@ export interface Player {
   chips: number;
   points: number;
   inRound: boolean;
-  missedHands: number;
   timeouts: number;
   voice: VoiceState;
   wentAllIn: boolean;
@@ -149,7 +148,6 @@ export function addPlayer(
     chips: table.roundRunning ? 0 : STARTING_CHIPS,
     points: 0,
     inRound: false,
-    missedHands: 0,
     timeouts: 0,
     voice: 'off',
     wentAllIn: false,
@@ -210,14 +208,24 @@ export function startNextHand(table: Table, deck: Card[]): boolean {
   if (!table.roundRunning && !startRound(table)) return false;
   if (!table.players.some((player) => isAlive(player) && isReady(player))) return false;
 
-  dropAbsentPlayers(table);
+  chargeAbsentPlayers(table);
   const survivors = table.players.filter(isAlive);
   if (survivors.length < MIN_PLAYERS) {
     finishRound(table, survivors[0]);
     return false;
   }
-  dealHand(table, survivors, deck);
+  const present = survivors.filter(isReady);
+  if (present.length < MIN_PLAYERS) {
+    table.phase = 'waiting';
+    return false;
+  }
+  dealHand(table, present, deck);
   return true;
+}
+
+export function resumeRound(table: Table, returning: Player, deck: Card[]): void {
+  const isPaused = table.phase === 'lobby' || table.phase === 'waiting';
+  if (table.roundRunning && isPaused && isAlive(returning)) startNextHand(table, deck);
 }
 
 function startRound(table: Table): boolean {
@@ -226,7 +234,6 @@ function startRound(table: Table): boolean {
   for (const player of table.players) {
     player.inRound = canStart && entrants.has(player);
     player.chips = player.inRound || !canStart ? STARTING_CHIPS : 0;
-    player.missedHands = 0;
   }
   if (!canStart) return false;
   table.roundRunning = true;
@@ -235,10 +242,11 @@ function startRound(table: Table): boolean {
   return true;
 }
 
-function dropAbsentPlayers(table: Table): void {
-  for (const player of table.players.filter(isAlive)) {
-    player.missedHands = isReady(player) ? 0 : player.missedHands + 1;
-    if (player.missedHands > MAX_MISSED_HANDS) player.chips = 0;
+function chargeAbsentPlayers(table: Table): void {
+  for (const player of table.players) {
+    if (isAlive(player) && !isReady(player)) {
+      player.chips = Math.max(0, player.chips - ABSENCE_PENALTY);
+    }
   }
 }
 

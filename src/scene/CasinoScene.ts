@@ -156,7 +156,8 @@ export class CasinoScene {
     this.syncActors(players);
     if (orderBefore !== players.map(({ id }) => id).join()) this.arrange();
 
-    if (previous?.handNumber !== view.handNumber || view.phase === 'lobby') this.clearTable();
+    const isTableEmpty = view.phase === 'lobby' || view.phase === 'waiting';
+    if (previous?.handNumber !== view.handNumber || isTableEmpty) this.clearTable();
     players.forEach((player, index) => this.syncHand(player, index, players.length, view));
     players.forEach((player) => this.syncBet(player, view.phase === 'betting' ? player.bet : 0));
     this.syncBoard(view);
@@ -467,7 +468,7 @@ export class CasinoScene {
   }
 
   private syncPot(view: TableView): void {
-    const isPaidOut = view.phase === 'result' || view.phase === 'champion' || view.phase === 'lobby';
+    const isPaidOut = view.phase !== 'betting' && view.phase !== 'runout';
     const loose = view.phase === 'betting' ? view.players.reduce((sum, { bet }) => sum + bet, 0) : 0;
     const amount = isPaidOut ? 0 : view.pot - loose;
     if (amount === this.potAmount) return;

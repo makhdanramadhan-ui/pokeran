@@ -12,6 +12,7 @@ import {
   MAX_PLAYERS,
   optionsFor,
   removePlayer,
+  resumeRound,
   startNextHand,
   type Player,
   type Table,
@@ -257,20 +258,54 @@ test('eliminated players are not dealt in while the round continues', () => {
   assert.equal(optionsFor(table, player(table, 0)), null);
 });
 
-test('a player who stays absent is blinded, then dropped so the round can end', () => {
-  const table = tableWith(1000, 1000);
-  player(table, 1).disconnectedAt = 1;
-  let hands = 0;
-  while (startNextHand(table, shuffledDeck())) {
-    assert.ok(++hands < 20);
-    while (table.phase === 'betting') {
-      const current = onTurn(table);
-      if (current.id === 'p1') actOnTimeout(table);
-      else if (!act(table, current, { kind: 'check' })) act(table, current, { kind: 'call' });
-    }
+test('an absent player is skipped, pays 100 chips per deal and rejoins the next one', () => {
+  const table = tableWith(1000, 1000, 1000);
+  const absent = player(table, 1);
+  absent.disconnectedAt = 1;
+  for (const expected of [900, 800]) {
+    assert.ok(startNextHand(table, shuffledDeck()));
+    assert.equal(absent.chips, expected);
+    assert.equal(absent.status, 'idle');
+    act(table, onTurn(table), { kind: 'fold' });
   }
-  assert.equal(hands, 5);
+  absent.disconnectedAt = null;
+  assert.ok(startNextHand(table, shuffledDeck()));
+  assert.equal(absent.status, 'active');
+  assert.equal(absent.chips + absent.bet, 800);
+});
+
+test('a lone player waits for the absent one, who can come back or run out of chips', () => {
+  const table = tableWith(1000, 1000);
+  const absent = player(table, 1);
+  absent.disconnectedAt = 1;
+  assert.equal(startNextHand(table, shuffledDeck()), false);
+  assert.equal(table.phase, 'waiting');
+  assert.equal(absent.chips, 900);
+
+  absent.disconnectedAt = null;
+  resumeRound(table, absent, shuffledDeck());
+  assert.equal(table.phase, 'betting');
+  assert.equal(absent.chips + absent.bet, 900);
+
+  act(table, onTurn(table), { kind: 'fold' });
+  absent.disconnectedAt = 1;
+  absent.chips = 250;
+  let deals = 0;
+  while (table.phase !== 'champion') {
+    startNextHand(table, shuffledDeck());
+    assert.ok(++deals <= 3);
+  }
+  assert.equal(deals, 3);
   assert.equal(table.championId, 'p0');
+});
+
+test('an eliminated player reconnecting does not trigger another penalty', () => {
+  const table = tableWith(1000, 1000, 0);
+  player(table, 1).disconnectedAt = 1;
+  startNextHand(table, shuffledDeck());
+  resumeRound(table, player(table, 2), shuffledDeck());
+  assert.equal(player(table, 1).chips, 900);
+  assert.equal(table.phase, 'waiting');
 });
 
 test('a round pauses instead of dealing while everyone is absent', () => {

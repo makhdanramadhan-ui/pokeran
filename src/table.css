@@ -5,6 +5,8 @@
   height: 100dvh;
   min-height: 34rem;
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .room-header {
@@ -13,7 +15,8 @@
   inset: 0 0 auto;
   display: flex;
   align-items: center;
-  padding: 0.35rem 0.5rem;
+  padding: calc(0.35rem + env(safe-area-inset-top)) calc(0.5rem + env(safe-area-inset-right)) 0.35rem
+    calc(0.5rem + env(safe-area-inset-left));
   background: linear-gradient(rgb(20 4 9 / 0.85), transparent);
 }
 
@@ -534,15 +537,19 @@
   border-top-color: var(--gold);
 }
 
+.dock.dock-compact {
+  min-height: 0;
+}
+
 .dock > .turn-timer {
   inset: -4px 0 auto;
 }
 
 .dock-tools {
   position: absolute;
-  right: 0.6rem;
-  bottom: calc(100% + 0.6rem);
-  left: 0.6rem;
+  right: calc(0.75rem + env(safe-area-inset-right));
+  bottom: calc(100% + 0.75rem);
+  left: calc(0.75rem + env(safe-area-inset-left));
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -777,6 +784,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+@media (max-width: 799px) and (orientation: portrait) {
+  .raise {
+    flex-direction: row;
+  }
+
+  .raise-amount {
+    flex: 1;
+  }
+
+  .raise-amount .button {
+    display: none;
+  }
+
+  .presets .button {
+    padding-inline: 0.7rem;
+  }
+
+  .dock {
+    min-height: calc(13.2rem + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 480px) {
   .invite span {
     display: none;
@@ -949,6 +978,195 @@
   .round-button {
     width: 2.75rem;
     height: 2.75rem;
+  }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .room {
+    --panel-width: calc(15.5rem + env(safe-area-inset-right));
+    grid-template-columns: minmax(0, 1fr) var(--panel-width);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .room-header {
+    right: var(--panel-width);
+    padding-block: 0.1rem;
+    padding-right: 0.25rem;
+  }
+
+  .stage {
+    grid-area: 1 / 1;
+  }
+
+  .seat {
+    --card-width: 1.35rem;
+    width: 4.7rem;
+  }
+
+  .seat-tag {
+    padding: 0 0.2rem 0.28rem;
+    line-height: 1.08;
+  }
+
+  .seat-name,
+  .seat-chips {
+    font-size: 0.74rem;
+  }
+
+  .badge {
+    min-height: 0;
+    font-size: 0.68rem;
+    line-height: 1rem;
+  }
+
+  .pot,
+  .table-event,
+  .table-message,
+  .table-turn {
+    font-size: 0.78rem;
+  }
+
+  .pot strong {
+    font-size: 0.92rem;
+  }
+
+  .table-status {
+    width: 15rem;
+  }
+
+  .dock,
+  .dock.dock-compact {
+    grid-area: 1 / 2;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    align-items: stretch;
+    gap: 0.5rem;
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0.7rem calc(0.7rem + env(safe-area-inset-right))
+      calc(0.7rem + env(safe-area-inset-bottom)) 0.7rem;
+    border: 0;
+    border-left: 4px solid var(--line);
+    border-radius: 0;
+  }
+
+  .dock.dock-turn {
+    border-left-color: var(--gold);
+  }
+
+  .dock > .turn-timer {
+    inset: 0 0 auto;
+  }
+
+  .dock-tools {
+    right: calc(100% + 0.9rem);
+    bottom: calc(0.6rem + env(safe-area-inset-bottom));
+    left: auto;
+    width: calc(100vw - var(--panel-width) - 1.6rem - env(safe-area-inset-left));
+  }
+
+  .you {
+    --card-width: 2.9rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.65rem;
+  }
+
+  .you-info {
+    flex: 1;
+    font-size: 0.9rem;
+  }
+
+  .you-chips {
+    font-size: 1.15rem;
+  }
+
+  .your-turn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.15rem 0.7rem;
+  }
+
+  .your-turn .countdown {
+    font-size: 1.3rem;
+    text-align: right;
+  }
+
+  .betting {
+    gap: 0.4rem;
+  }
+
+  .betting .button {
+    min-height: 2.6rem;
+  }
+
+  .raise {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .actions .button-primary {
+    grid-column: 1 / -1;
+  }
+
+  .banner {
+    right: var(--panel-width);
+    width: auto;
+    padding-block: 0.3rem 0.5rem;
+  }
+
+  .banner strong {
+    font-size: 3.4rem;
+  }
+
+  .banner-win strong,
+  .banner-lose strong {
+    font-size: 2.3rem;
+  }
+
+  .banner span {
+    font-size: 1rem;
+  }
+
+  .banner-win,
+  .banner-lose {
+    top: 2.6rem;
+  }
+
+  .champion {
+    top: 52%;
+    left: calc((100% - var(--panel-width)) / 2);
+    max-height: 82%;
+    padding: 0.7rem 0.9rem;
+  }
+
+  .champion .leaderboard {
+    display: block;
+  }
+
+  .emote-picker {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .emote-picker button {
+    min-height: 2.5rem;
+    font-size: 0.84rem;
+  }
+
+  .leaderboard-panel {
+    display: none;
+  }
+
+  .leaderboard-button {
+    display: grid;
   }
 }
 

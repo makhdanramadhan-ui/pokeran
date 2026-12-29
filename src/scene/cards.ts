@@ -16,7 +16,7 @@ const CARD_RATIO = HEIGHT / WIDTH;
 
 const plane = new PlaneGeometry(1, CARD_RATIO);
 const glowPlane = new PlaneGeometry(1.14, CARD_RATIO + 0.14);
-const faces = new Map<Card, MeshStandardMaterial>();
+const faces = new Map<Card, MeshBasicMaterial>();
 let backMaterial: MeshStandardMaterial | undefined;
 let glowMaterial: MeshBasicMaterial | undefined;
 
@@ -39,12 +39,14 @@ function paint(draw: (context: CanvasRenderingContext2D) => void): CanvasTexture
 const cardMaterial = (texture: CanvasTexture) =>
   new MeshStandardMaterial({ map: texture, alphaTest: 0.5, roughness: 0.55 });
 
-function faceMaterial(card: Card): MeshStandardMaterial {
+function faceMaterial(card: Card): MeshBasicMaterial {
   const cached = faces.get(card);
   if (cached) return cached;
   const suit = suitOf(card);
-  const material = cardMaterial(
-    paint((context) => {
+  const material = new MeshBasicMaterial({
+    alphaTest: 0.5,
+    toneMapped: false,
+    map: paint((context) => {
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, WIDTH, HEIGHT);
       context.fillStyle = suit === 'h' || suit === 'd' ? '#cf2233' : '#1a1420';
@@ -56,7 +58,7 @@ function faceMaterial(card: Card): MeshStandardMaterial {
       context.scale(6.8, 6.8);
       context.fill(new Path2D(SUIT_PATHS[suit]));
     }),
-  );
+  });
   faces.set(card, material);
   return material;
 }

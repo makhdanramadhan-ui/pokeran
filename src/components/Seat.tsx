@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { PlayerView, TableView } from '../../shared/protocol.ts';
-import type { Move } from '../../shared/table.ts';
+import { ABSENCE_PENALTY, type Move } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
 import { Countdown } from './Countdown.tsx';
 import { Icon } from './Icon.tsx';
@@ -88,8 +88,13 @@ function SeatBadge({ player, view, revision, isOut }: SeatBadgeProps) {
       </p>
     );
   }
-  if (!player.connected) return <p className="badge badge-muted">Terputus</p>;
   if (isOut) return <p className="badge badge-muted">{player.inRound ? 'Gugur' : 'Nunggu'}</p>;
-  if (player.away) return <p className="badge badge-muted">Istirahat</p>;
-  return null;
+  if (player.connected && !player.away) return null;
+  const isCharged = view.roundRunning && player.inRound;
+  return (
+    <p className={`badge ${isCharged ? 'badge-fold' : 'badge-muted'}`}>
+      {player.connected ? 'Istirahat' : 'Putus'}
+      {isCharged && ` −${ABSENCE_PENALTY}`}
+    </p>
+  );
 }

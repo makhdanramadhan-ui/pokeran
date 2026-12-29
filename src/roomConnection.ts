@@ -45,11 +45,15 @@ export class RoomConnection {
 
   resume(): void {
     document.addEventListener('visibilitychange', this.checkWhenVisible);
+    window.addEventListener('pagehide', this.dropSocket);
+    window.addEventListener('pageshow', this.reconnectWhenRestored);
     if (this.snapshot.status !== 'needs_name') this.connect();
   }
 
   suspend(): void {
     document.removeEventListener('visibilitychange', this.checkWhenVisible);
+    window.removeEventListener('pagehide', this.dropSocket);
+    window.removeEventListener('pageshow', this.reconnectWhenRestored);
     this.dropSocket();
   }
 
@@ -132,7 +136,12 @@ export class RoomConnection {
     else if (this.retryTimer !== undefined) this.connect();
   };
 
-  private dropSocket(): void {
+  private readonly reconnectWhenRestored = ({ persisted }: PageTransitionEvent): void => {
+    const canReconnect = this.snapshot.status === 'playing' || this.snapshot.status === 'connecting';
+    if (persisted && canReconnect) this.connect();
+  };
+
+  private readonly dropSocket = (): void => {
     window.clearTimeout(this.retryTimer);
     window.clearInterval(this.pingTimer);
     window.clearTimeout(this.pongTimer);
@@ -143,7 +152,7 @@ export class RoomConnection {
     this.socket.onclose = null;
     this.socket.close();
     this.socket = null;
-  }
+  };
 
   private update(snapshot: RoomSnapshot): void {
     this.snapshot = snapshot;

@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react';
+import type { RoomSummary } from '../../shared/protocol.ts';
+import { MAX_PLAYERS } from '../../shared/table.ts';
+
+const REFRESH_MS = 5_000;
+
+function useRooms(): { rooms: RoomSummary[] | null; failed: boolean } {
+  const [rooms, setRooms] = useState<RoomSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function refresh() {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const response = await fetch('/api/rooms', { signal: controller.signal });
+        if (!response.ok) throw new Error(`Room list failed with ${response.status}`);
+        setRooms((await response.json()) as RoomSummary[]);
+        setFailed(false);
+      } catch {
+        if (!controller.signal.aborted) setFailed(true);
+      }
+    }
+
+    void refresh();
+    const timer = window.setInterval(refresh, REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+
+  return { rooms, failed };
+}
+
+function matches(room: RoomSummary, query: string): boolean {
+  return [room.code, ...room.players].some((text) => text.toLowerCase().includes(query));
+}
+
+export function RoomList({ onJoin }: { onJoin: (code: string) => void }) {
+  const { rooms, failed } = useRooms();
+  const [search, setSearch] = useState('');
+  const visible = rooms?.filter((room) => matches(room, search.trim().toLowerCase())) ?? [];
+
+  return (
+    <section className="rooms" aria-labelledby="rooms-title">
+      <h2 id="rooms-title">Meja yang lagi buka{rooms && ` (${rooms.length})`}</h2>
+      <input
+        type="search"
+        aria-label="Cari meja"
+        placeholder="Cari kode atau nama pemain"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
+      {failed && <p role="alert">Daftar meja gagal dimuat. Mencoba lagi…</p>}
+      {!rooms && !failed && <p>Memuat daftar meja…</p>}
+      {rooms && visible.length === 0 && (
+        <p>
+          {rooms.length === 0
+            ? 'Belum ada meja yang buka. Buat meja, nanti muncul di sini.'
+            : 'Nggak ada meja yang cocok.'}
+        </p>
+      )}
+      <ul>
+        {visible.map((room) => (
+          <RoomRow key={room.code} room={room} onJoin={onJoin} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RoomRow({ room, onJoin }: { room: RoomSummary; onJoin: (code: string) => void }) {
+  const isFull = room.players.length >= MAX_PLAYERS;
+  return (
+    <li className="room-row">
+      <div className="room-row-info">
+        <p className="room-row-title">
+          <strong>{room.code}</strong>
+          <span>{room.players.length}/{MAX_PLAYERS} orang</span>
+        </p>
+        <p className="room-row-players">{room.players.join(', ')}</p>
+        <p className="room-row-status">
+          {room.playing ? `Lagi main, ronde ${room.roundNumber}` : 'Nunggu pemain'}
+        </p>
+      </div>
+      <button
+        type="button"
+        className="button button-small"
+        aria-label={isFull ? `Meja ${room.code} penuh` : `Gabung ke meja ${room.code}`}
+        disabled={isFull}
+        onClick={() => onJoin(room.code)}
+      >
+        {isFull ? 'Penuh' : 'Gabung'}
+      </button>
+    </li>
+  );
+}

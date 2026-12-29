@@ -131,7 +131,7 @@ input {
   stroke-linejoin: round;
 }
 
-input:not([type='range']) {
+input:not([type='range'], [type='checkbox']) {
   width: 100%;
   min-height: 3rem;
   padding: 0 0.9rem;
@@ -208,13 +208,111 @@ label {
 
 .home {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: 2.5rem;
+  min-height: 100dvh;
+  padding: 1.5rem;
+}
+
+.home-main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-height: 100dvh;
-  padding: 1.5rem;
+  width: 100%;
   text-align: center;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.rooms {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  width: min(100%, 22rem);
+}
+
+.rooms h2 {
+  font-size: 1.35rem;
+}
+
+.rooms ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.room-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 12px;
+  background: var(--felt-edge);
+}
+
+.room-row-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.room-row-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.room-row-title strong {
+  letter-spacing: 0.06em;
+}
+
+.room-row-players {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-row-status {
+  color: var(--on-ground-soft);
+  font-size: 0.85rem;
+}
+
+@media (min-width: 900px) {
+  .home {
+    grid-template-columns: 26rem 24rem;
+    align-items: start;
+    justify-content: center;
+    gap: 5rem;
+  }
+
+  .rooms {
+    width: 100%;
+    max-height: calc(100dvh - 3rem);
+    padding-top: 2rem;
+  }
+
+  .rooms ul {
+    overflow-y: auto;
+    scrollbar-color: var(--felt) transparent;
+  }
 }
 
 .home-help {
@@ -277,6 +375,25 @@ label {
 
 .code-row input {
   letter-spacing: 0.12em;
+}
+
+@media (min-width: 900px) {
+  .fan {
+    --card-width: 4.5rem;
+    margin: 0.75rem 0 1rem;
+  }
+
+  .home h1 {
+    font-size: 3.75rem;
+  }
+
+  .home-intro {
+    margin-bottom: 1.25rem;
+  }
+
+  .home-forms {
+    gap: 1.1rem;
+  }
 }
 
 .notice {

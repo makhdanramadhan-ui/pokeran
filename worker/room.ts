@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import type { Lobby } from './lobby.ts';
 import { shuffledDeck } from '../shared/cards.ts';
 import {
   CLOSE_REJECTED,
@@ -7,6 +8,7 @@ import {
   viewFor,
   type ClientMessage,
   type RejectReason,
+  type RoomSummary,
   type ServerMessage,
   type TableView,
 } from '../shared/protocol.ts';
@@ -26,7 +28,10 @@ import {
 
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
+  LOBBY: DurableObjectNamespace<Lobby>;
 }
+
+export const LOBBY_NAME = 'main';
 
 interface Timer {
   step: string;
@@ -35,6 +40,8 @@ interface Timer {
 }
 
 interface RoomState {
+  code: string;
+  listed: boolean;
   table: Table;
   timer: Timer | null;
 }
@@ -51,6 +58,7 @@ const STORAGE_KEY = 'room:v2';
 
 export class Room extends DurableObject<Env> {
   private state: RoomState | null = null;
+  private publishedSummary: string | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -63,11 +71,20 @@ export class Room extends DurableObject<Env> {
     });
   }
 
-  async create(): Promise<boolean> {
+  async create(code: string, listed: boolean): Promise<boolean> {
     if (this.state) return false;
-    this.state = { table: createTable(), timer: null };
+    this.state = { code, listed, table: createTable(), timer: null };
     await this.commit(this.state);
     return true;
+  }
+
+  async refreshListing(code: string): Promise<void> {
+    if (!this.state) {
+      await this.env.LOBBY.getByName(LOBBY_NAME).remove(code);
+      return;
+    }
+    this.publishedSummary = undefined;
+    await this.publish(this.state);
   }
 
   override async fetch(): Promise<Response> {
@@ -112,6 +129,7 @@ export class Room extends DurableObject<Env> {
 
     if (!timer) {
       if (table.players.every((player) => player.disconnectedAt !== null)) {
+        await this.publish(this.state);
         this.state = null;
         await this.ctx.storage.deleteAll();
         return;
@@ -246,6 +264,31 @@ export class Room extends DurableObject<Env> {
     await this.ctx.storage.put(STORAGE_KEY, state);
     await this.ctx.storage.setAlarm(state.timer?.endsAt ?? Date.now() + IDLE_ROOM_MS);
     this.broadcast(state);
+    this.ctx.waitUntil(this.publish(state));
+  }
+
+  private async publish({ code, listed, table }: RoomState): Promise<void> {
+    if (!listed) return;
+    const summary: RoomSummary = {
+      code,
+      players: table.players
+        .filter((player) => player.disconnectedAt === null && !player.left)
+        .map((player) => player.name),
+      playing: table.phase !== 'lobby',
+      roundNumber: table.roundNumber,
+    };
+    const serialized = JSON.stringify(summary);
+    if (serialized === this.publishedSummary) return;
+
+    this.publishedSummary = serialized;
+    const lobby = this.env.LOBBY.getByName(LOBBY_NAME);
+    try {
+      if (summary.players.length > 0) await lobby.publish(summary);
+      else await lobby.remove(code);
+    } catch (error) {
+      this.publishedSummary = undefined;
+      console.error('Failed to update the lobby', { code, error });
+    }
   }
 
   private broadcast({ table, timer }: RoomState): void {

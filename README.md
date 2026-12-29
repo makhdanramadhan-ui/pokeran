@@ -15,6 +15,7 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 - Pemain yang baru gabung di tengah ronde ikut mulai ronde berikutnya.
 - Blind mulai 10/20 dan naik tiap 8 kali bagi kartu supaya ronde ada ujungnya.
 - Pemain yang tidak aktif selama 5 kali bagi kartu berturut-turut dianggap gugur.
+- Meja yang buka tampil di halaman depan beserta jumlah dan nama pemainnya. Hilangkan centang "Tampilkan di daftar meja" waktu membuat meja kalau mau privat.
 - Waktu berpikir 30 detik. Lewat dari itu otomatis check atau fold, lalu pemain istirahat sampai menekan "Main lagi".
 - Kalau koneksi putus, kursi dan chip tetap tersimpan di browser yang sama.
 - Kursi pemain yang terputus bisa diambil pemain baru kalau meja penuh.
@@ -25,7 +26,7 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 | Folder | Isi |
 | --- | --- |
 | `shared/` | Aturan permainan, penilaian kartu, dan format pesan |
-| `worker/` | Cloudflare Worker, satu Durable Object per meja |
+| `worker/` | Cloudflare Worker, satu Durable Object per meja dan satu untuk daftar meja |
 | `src/` | Antarmuka React |
 
 Situs ini juga PWA, jadi bisa dipasang sebagai aplikasi lewat tombol "Download aplikasi" di halaman depan.

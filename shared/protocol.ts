@@ -29,6 +29,13 @@ export type ClientMessage =
   | { type: 'back' }
   | { type: 'leave' };
 
+export interface RoomSummary {
+  code: string;
+  players: string[];
+  playing: boolean;
+  roundNumber: number;
+}
+
 export type RejectReason = 'not_found' | 'full' | 'session_expired';
 
 export type ServerMessage =

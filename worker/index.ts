@@ -1,6 +1,7 @@
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../shared/protocol.ts';
-import type { Env } from './room.ts';
+import { LOBBY_NAME, type Env } from './room.ts';
 
+export { Lobby } from './lobby.ts';
 export { Room } from './room.ts';
 
 const SOCKET_PATH = /^\/api\/rooms\/([A-Z0-9]+)\/socket$/;
@@ -11,10 +12,14 @@ function randomCode(): string {
   return Array.from(bytes, (byte) => ROOM_CODE_ALPHABET[byte % ROOM_CODE_ALPHABET.length]).join('');
 }
 
-async function createRoom(env: Env): Promise<Response> {
+async function createRoom(request: Request, env: Env): Promise<Response> {
+  const body = await request.json<{ listed?: unknown } | null>().catch(() => null);
+  const listed = body?.listed === true;
   for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
     const code = randomCode();
-    if (await env.ROOMS.getByName(code).create()) return Response.json({ code }, { status: 201 });
+    if (await env.ROOMS.getByName(code).create(code, listed)) {
+      return Response.json({ code }, { status: 201 });
+    }
   }
   return Response.json({ error: 'no_code_available' }, { status: 503 });
 }
@@ -22,7 +27,11 @@ async function createRoom(env: Env): Promise<Response> {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname === '/api/rooms' && request.method === 'POST') return createRoom(env);
+    if (pathname === '/api/rooms') {
+      if (request.method === 'POST') return createRoom(request, env);
+      const rooms = await env.LOBBY.getByName(LOBBY_NAME).list();
+      return Response.json(rooms, { headers: { 'Cache-Control': 'no-store' } });
+    }
 
     const code = SOCKET_PATH.exec(pathname)?.[1];
     if (!code) return new Response('Not found', { status: 404 });

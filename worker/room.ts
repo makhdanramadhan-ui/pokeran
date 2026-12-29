@@ -1,0 +1,260 @@
+import { DurableObject } from 'cloudflare:workers';
+import { shuffledDeck } from '../shared/cards.ts';
+import {
+  CLOSE_REJECTED,
+  CLOSE_REPLACED,
+  parseClientMessage,
+  viewFor,
+  type ClientMessage,
+  type RejectReason,
+  type ServerMessage,
+  type TableView,
+} from '../shared/protocol.ts';
+import {
+  act,
+  actOnTimeout,
+  addPlayer,
+  clearHand,
+  createTable,
+  dealRunout,
+  isHandRunning,
+  MAX_PLAYERS,
+  refillChips,
+  removePlayer,
+  startHand,
+  type Player,
+  type Table,
+} from '../shared/table.ts';
+
+export interface Env {
+  ROOMS: DurableObjectNamespace<Room>;
+}
+
+interface Timer {
+  step: string;
+  endsAt: number;
+  total: number;
+}
+
+interface RoomState {
+  table: Table;
+  timer: Timer | null;
+}
+
+const TURN_MS = 30_000;
+const DISCONNECTED_TURN_MS = 15_000;
+const AWAY_TURN_MS = 3_000;
+const RUNOUT_MS = 1_600;
+const RESULT_MS = 7_000;
+const IDLE_ROOM_MS = 6 * 60 * 60 * 1000;
+const MAX_MESSAGE_LENGTH = 512;
+
+export class Room extends DurableObject<Env> {
+  private state: RoomState | null = null;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    ctx.blockConcurrencyWhile(async () => {
+      this.state = (await ctx.storage.get<RoomState>('room')) ?? null;
+      for (const player of this.state?.table.players ?? []) {
+        if (this.socketsOf(player).length === 0) player.disconnectedAt ??= Date.now();
+      }
+    });
+  }
+
+  async create(): Promise<boolean> {
+    if (this.state) return false;
+    this.state = { table: createTable(), timer: null };
+    await this.commit(this.state);
+    return true;
+  }
+
+  override async fetch(): Promise<Response> {
+    const { 0: client, 1: server } = new WebSocketPair();
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override async webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_LENGTH) return;
+    const message = parseClientMessage(raw);
+    if (!message) return;
+    if (!this.state) {
+      this.reject(socket, 'not_found');
+      return;
+    }
+
+    if (message.type === 'join') {
+      if (!this.join(this.state.table, socket, message)) return;
+    } else {
+      const player = this.playerOf(this.state.table, socket);
+      if (!player) return;
+      this.handle(this.state.table, player, message);
+    }
+    await this.commit(this.state);
+  }
+
+  override async webSocketClose(socket: WebSocket): Promise<void> {
+    await this.disconnect(socket);
+  }
+
+  override async webSocketError(socket: WebSocket): Promise<void> {
+    await this.disconnect(socket);
+  }
+
+  override async alarm(): Promise<void> {
+    if (!this.state) return;
+    const { table, timer } = this.state;
+
+    if (!timer) {
+      if (table.players.every((player) => player.disconnectedAt !== null)) {
+        this.state = null;
+        await this.ctx.storage.deleteAll();
+        return;
+      }
+    } else if (Date.now() >= timer.endsAt) {
+      if (table.phase === 'betting') actOnTimeout(table);
+      else if (table.phase === 'runout') dealRunout(table);
+      else if (!startHand(table, shuffledDeck())) clearHand(table);
+    }
+    await this.commit(this.state);
+  }
+
+  private join(
+    table: Table,
+    socket: WebSocket,
+    { name, token }: Extract<ClientMessage, { type: 'join' }>,
+  ): boolean {
+    const returning = token && table.players.find((player) => player.token === token && !player.left);
+    if (returning) {
+      for (const other of this.socketsOf(returning)) {
+        if (other !== socket) other.close(CLOSE_REPLACED, 'replaced');
+      }
+      returning.disconnectedAt = null;
+      returning.away = false;
+      this.attach(socket, returning);
+      return true;
+    }
+    if (!name) {
+      this.reject(socket, 'session_expired');
+      return false;
+    }
+    if (this.playerOf(table, socket)) return false;
+
+    if (table.players.length >= MAX_PLAYERS) this.evictLongestDisconnected(table);
+    const player = addPlayer(table, { id: crypto.randomUUID(), token: crypto.randomUUID(), name });
+    if (!player) {
+      this.reject(socket, 'full');
+      return false;
+    }
+    this.attach(socket, player);
+    return true;
+  }
+
+  private handle(
+    table: Table,
+    player: Player,
+    message: Exclude<ClientMessage, { type: 'join' }>,
+  ): void {
+    switch (message.type) {
+      case 'start':
+        if (table.phase === 'lobby') startHand(table, shuffledDeck());
+        break;
+      case 'act':
+        if (act(table, player, message.action)) player.away = false;
+        break;
+      case 'refill':
+        refillChips(table, player);
+        break;
+      case 'back':
+        player.away = false;
+        break;
+      case 'leave':
+        removePlayer(table, player);
+        for (const socket of this.socketsOf(player)) {
+          socket.serializeAttachment(null);
+          socket.close(1000, 'left');
+        }
+        break;
+    }
+  }
+
+  private async disconnect(socket: WebSocket): Promise<void> {
+    if (!this.state) return;
+    const player = this.playerOf(this.state.table, socket);
+    if (!player || this.socketsOf(player).some((other) => other !== socket)) return;
+    player.disconnectedAt = Date.now();
+    await this.commit(this.state);
+  }
+
+  private evictLongestDisconnected(table: Table): void {
+    const [candidate] = table.players
+      .filter((player) => player.disconnectedAt !== null)
+      .filter((player) => !isHandRunning(table) || player.status === 'idle')
+      .sort((a, b) => (a.disconnectedAt ?? 0) - (b.disconnectedAt ?? 0));
+    if (candidate) removePlayer(table, candidate);
+  }
+
+  private attach(socket: WebSocket, player: Player): void {
+    socket.serializeAttachment(player.id);
+    this.send(socket, { type: 'joined', token: player.token });
+  }
+
+  private playerOf(table: Table, socket: WebSocket): Player | undefined {
+    const id: unknown = socket.deserializeAttachment();
+    return table.players.find((player) => player.id === id);
+  }
+
+  private socketsOf(player: Player): WebSocket[] {
+    return this.ctx
+      .getWebSockets()
+      .filter(
+        (socket) =>
+          socket.readyState === WebSocket.OPEN && socket.deserializeAttachment() === player.id,
+      );
+  }
+
+  private send(socket: WebSocket, message: ServerMessage): void {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+  }
+
+  private reject(socket: WebSocket, reason: RejectReason): void {
+    this.send(socket, { type: 'rejected', reason });
+    socket.close(CLOSE_REJECTED, reason);
+  }
+
+  private durationOf(table: Table): number | null {
+    if (table.phase === 'lobby') return null;
+    if (table.phase === 'runout') return RUNOUT_MS;
+    if (table.phase === 'result') return RESULT_MS;
+    const player = table.players.find((other) => other.id === table.turnId);
+    if (player?.away) return AWAY_TURN_MS;
+    return player?.disconnectedAt === null ? TURN_MS : DISCONNECTED_TURN_MS;
+  }
+
+  private nextTimer({ table, timer }: RoomState): Timer | null {
+    const step = [table.handNumber, table.phase, table.street, table.turnId].join(':');
+    if (timer?.step === step) return timer;
+    const total = this.durationOf(table);
+    return total === null ? null : { step, endsAt: Date.now() + total, total };
+  }
+
+  private async commit(state: RoomState): Promise<void> {
+    state.timer = this.nextTimer(state);
+    await this.ctx.storage.put('room', state);
+    await this.ctx.storage.setAlarm(state.timer?.endsAt ?? Date.now() + IDLE_ROOM_MS);
+    this.broadcast(state);
+  }
+
+  private broadcast({ table, timer }: RoomState): void {
+    const timerView: TableView['timer'] = timer && {
+      remaining: Math.max(0, timer.endsAt - Date.now()),
+      total: timer.total,
+    };
+    for (const socket of this.ctx.getWebSockets()) {
+      const player = this.playerOf(table, socket);
+      if (player) this.send(socket, { type: 'table', view: viewFor(table, player, timerView) });
+    }
+  }
+}

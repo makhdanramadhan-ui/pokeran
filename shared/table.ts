@@ -1,0 +1,407 @@
+import { evaluateHand, type Card, type HandName } from './cards.ts';
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 10;
+export const STARTING_CHIPS = 1000;
+export const SMALL_BLIND = 10;
+export const BIG_BLIND = 20;
+
+export type Phase = 'lobby' | 'betting' | 'runout' | 'result';
+export type Street = 'preflop' | 'flop' | 'turn' | 'river';
+export type Status = 'idle' | 'active' | 'folded' | 'allin';
+
+export interface Player {
+  id: string;
+  token: string;
+  name: string;
+  seat: number;
+  chips: number;
+  refills: number;
+  disconnectedAt: number | null;
+  away: boolean;
+  left: boolean;
+  status: Status;
+  cards: Card[];
+  bet: number;
+  committed: number;
+  actedAt: number | null;
+  lastAction: string | null;
+}
+
+export interface Winner {
+  playerId: string;
+  amount: number;
+  hand: HandName | null;
+}
+
+export interface Table {
+  phase: Phase;
+  street: Street;
+  handNumber: number;
+  buttonSeat: number;
+  players: Player[];
+  deck: Card[];
+  board: Card[];
+  currentBet: number;
+  minRaise: number;
+  turnId: string | null;
+  winners: Winner[];
+  showdown: boolean;
+}
+
+export type Action =
+  | { kind: 'fold' }
+  | { kind: 'check' }
+  | { kind: 'call' }
+  | { kind: 'raise'; to: number };
+
+export interface Options {
+  toCall: number;
+  raise: { min: number; max: number } | null;
+}
+
+const NEXT_STREET: Record<Street, { street: Street; cards: number } | null> = {
+  preflop: { street: 'flop', cards: 3 },
+  flop: { street: 'turn', cards: 1 },
+  turn: { street: 'river', cards: 1 },
+  river: null,
+};
+
+export function createTable(): Table {
+  return {
+    phase: 'lobby',
+    street: 'preflop',
+    handNumber: 0,
+    buttonSeat: -1,
+    players: [],
+    deck: [],
+    board: [],
+    currentBet: 0,
+    minRaise: BIG_BLIND,
+    turnId: null,
+    winners: [],
+    showdown: false,
+  };
+}
+
+export const isContender = (player: Player) =>
+  player.status === 'active' || player.status === 'allin';
+
+export const isReady = (player: Player) =>
+  player.chips > 0 && player.disconnectedAt === null && !player.away && !player.left;
+
+export const isHandRunning = (table: Table) =>
+  table.phase === 'betting' || table.phase === 'runout';
+
+export const potOf = (table: Table) =>
+  table.players.reduce((total, player) => total + player.committed, 0);
+
+function clockwise(players: Player[], fromSeat: number): Player[] {
+  const distance = (player: Player) => (player.seat - fromSeat - 1 + MAX_PLAYERS) % MAX_PLAYERS;
+  return players.toSorted((a, b) => distance(a) - distance(b));
+}
+
+export function addPlayer(
+  table: Table,
+  identity: { id: string; token: string; name: string },
+): Player | null {
+  const seats = new Set(table.players.map((player) => player.seat));
+  const seat = Array.from({ length: MAX_PLAYERS }, (_, index) => index).find(
+    (index) => !seats.has(index),
+  );
+  if (seat === undefined) return null;
+
+  const player: Player = {
+    ...identity,
+    seat,
+    chips: STARTING_CHIPS,
+    refills: 0,
+    disconnectedAt: null,
+    away: false,
+    left: false,
+    status: 'idle',
+    cards: [],
+    bet: 0,
+    committed: 0,
+    actedAt: null,
+    lastAction: null,
+  };
+  table.players.push(player);
+  table.players.sort((a, b) => a.seat - b.seat);
+  return player;
+}
+
+export function removePlayer(table: Table, player: Player): void {
+  if (!isHandRunning(table) || player.status === 'idle') {
+    table.players = table.players.filter((other) => other !== player);
+    return;
+  }
+  player.left = true;
+  if (table.phase === 'betting' && player.status === 'active') {
+    player.status = 'folded';
+    player.lastAction = 'Keluar';
+    continueBetting(table);
+  }
+}
+
+export function refillChips(table: Table, player: Player): boolean {
+  const stillPlaying = isHandRunning(table) && isContender(player);
+  if (player.chips > 0 || stillPlaying) return false;
+  player.chips = STARTING_CHIPS;
+  player.refills += 1;
+  return true;
+}
+
+export function clearHand(table: Table): void {
+  table.phase = 'lobby';
+  table.street = 'preflop';
+  table.players = table.players.filter((player) => !player.left);
+  table.board = [];
+  table.deck = [];
+  table.winners = [];
+  table.showdown = false;
+  table.turnId = null;
+  table.currentBet = 0;
+  table.minRaise = BIG_BLIND;
+  for (const player of table.players) {
+    player.status = 'idle';
+    player.cards = [];
+    player.bet = 0;
+    player.committed = 0;
+    player.actedAt = null;
+    player.lastAction = null;
+  }
+}
+
+export function startHand(table: Table, deck: Card[]): boolean {
+  if (isHandRunning(table)) return false;
+  clearHand(table);
+  const dealt = table.players.filter(isReady);
+  const button = clockwise(dealt, table.buttonSeat)[0];
+  if (!button || dealt.length < MIN_PLAYERS) return false;
+
+  table.phase = 'betting';
+  table.handNumber += 1;
+  table.buttonSeat = button.seat;
+  table.deck = deck;
+  table.currentBet = BIG_BLIND;
+
+  const order = clockwise(dealt, button.seat);
+  for (const player of order) {
+    player.status = 'active';
+    player.cards = drawCards(table, 2);
+  }
+
+  const blinds = dealt.length === 2 ? [button, order[0]] : [order[0], order[1]];
+  const [smallBlind, bigBlind] = blinds as [Player, Player];
+  pay(smallBlind, SMALL_BLIND);
+  smallBlind.lastAction = 'Blind';
+  pay(bigBlind, BIG_BLIND);
+  bigBlind.lastAction = 'Blind';
+
+  passTurn(table, bigBlind.seat);
+  return true;
+}
+
+export function optionsFor(table: Table, player: Player): Options | null {
+  if (table.phase !== 'betting' || table.turnId !== player.id) return null;
+
+  const owed = table.currentBet - player.bet;
+  const opponentCanRespond = table.players.some(
+    (other) => other !== player && other.status === 'active',
+  );
+  const bettingReopened =
+    player.actedAt === null || table.currentBet - player.actedAt >= table.minRaise;
+  const allIn = player.bet + player.chips;
+
+  return {
+    toCall: Math.min(owed, player.chips),
+    raise:
+      player.chips > owed && opponentCanRespond && bettingReopened
+        ? { min: Math.min(table.currentBet + table.minRaise, allIn), max: allIn }
+        : null,
+  };
+}
+
+export function act(table: Table, player: Player, action: Action): boolean {
+  const options = optionsFor(table, player);
+  if (!options) return false;
+
+  switch (action.kind) {
+    case 'fold':
+      player.status = 'folded';
+      player.lastAction = 'Fold';
+      break;
+    case 'check':
+      if (options.toCall > 0) return false;
+      player.lastAction = 'Check';
+      break;
+    case 'call':
+      if (options.toCall === 0) return false;
+      pay(player, options.toCall);
+      player.lastAction = player.chips === 0 ? 'All-in' : 'Call';
+      break;
+    case 'raise': {
+      const { raise } = options;
+      if (!raise || !Number.isInteger(action.to)) return false;
+      if (action.to < raise.min || action.to > raise.max) return false;
+      const isOpeningBet = table.currentBet === 0;
+      pay(player, action.to - player.bet);
+      table.minRaise = Math.max(table.minRaise, action.to - table.currentBet);
+      table.currentBet = action.to;
+      if (player.chips === 0) player.lastAction = 'All-in';
+      else player.lastAction = isOpeningBet ? 'Bet' : 'Raise';
+      break;
+    }
+  }
+
+  player.actedAt = table.currentBet;
+  continueBetting(table);
+  return true;
+}
+
+export function actOnTimeout(table: Table): void {
+  const player = table.players.find((other) => other.id === table.turnId);
+  if (!player) return;
+  player.away = true;
+  if (!act(table, player, { kind: 'check' })) act(table, player, { kind: 'fold' });
+}
+
+export function dealRunout(table: Table): void {
+  if (table.phase !== 'runout') return;
+  if (!dealNextStreet(table)) settle(table, true);
+}
+
+function drawCards(table: Table, amount: number): Card[] {
+  return table.deck.splice(-amount);
+}
+
+function pay(player: Player, amount: number): void {
+  const paid = Math.min(amount, player.chips);
+  player.chips -= paid;
+  player.bet += paid;
+  player.committed += paid;
+  if (player.chips === 0) player.status = 'allin';
+}
+
+function nextToAct(table: Table, fromSeat: number): Player | undefined {
+  const active = table.players.filter((player) => player.status === 'active');
+  const [only] = active;
+  if (only && active.length === 1) {
+    const rivals = table.players.filter((player) => player !== only && isContender(player));
+    if (rivals.every((rival) => rival.bet <= only.bet)) return undefined;
+  }
+  return clockwise(active, fromSeat).find(
+    (player) => player.actedAt === null || player.bet < table.currentBet,
+  );
+}
+
+function continueBetting(table: Table): void {
+  const current = table.players.find((player) => player.id === table.turnId);
+  if (current) passTurn(table, current.seat - 1);
+}
+
+function passTurn(table: Table, fromSeat: number): void {
+  if (table.players.filter(isContender).length === 1) {
+    returnUncalledBet(table);
+    settle(table, false);
+    return;
+  }
+  const next = nextToAct(table, fromSeat);
+  if (next) {
+    table.turnId = next.id;
+    return;
+  }
+  closeStreet(table);
+}
+
+function closeStreet(table: Table): void {
+  returnUncalledBet(table);
+  table.turnId = null;
+  if (table.players.filter((player) => player.status === 'active').length < 2) {
+    if (table.street === 'river') settle(table, true);
+    else table.phase = 'runout';
+    return;
+  }
+  if (dealNextStreet(table)) passTurn(table, table.buttonSeat);
+  else settle(table, true);
+}
+
+function dealNextStreet(table: Table): boolean {
+  const next = NEXT_STREET[table.street];
+  if (!next) return false;
+  table.street = next.street;
+  table.board.push(...drawCards(table, next.cards));
+  table.currentBet = 0;
+  table.minRaise = BIG_BLIND;
+  for (const player of table.players) {
+    player.bet = 0;
+    player.actedAt = null;
+    if (player.status === 'active') player.lastAction = null;
+  }
+  return true;
+}
+
+function returnUncalledBet(table: Table): void {
+  const [top, second] = table.players.toSorted((a, b) => b.bet - a.bet);
+  if (!top || !second || !isContender(top)) return;
+  const excess = top.bet - second.bet;
+  if (excess === 0) return;
+  top.bet -= excess;
+  top.committed -= excess;
+  top.chips += excess;
+  top.status = 'active';
+}
+
+function buildPots(table: Table): { amount: number; eligible: Player[] }[] {
+  const contenders = table.players.filter(isContender);
+  const levels = [...new Set(contenders.map((player) => player.committed))].sort((a, b) => a - b);
+  return levels.map((level, index) => {
+    const floor = levels[index - 1] ?? 0;
+    const ceiling = index === levels.length - 1 ? Infinity : level;
+    return {
+      amount: table.players.reduce(
+        (total, player) =>
+          total + Math.max(0, Math.min(player.committed, ceiling) - floor),
+        0,
+      ),
+      eligible: contenders.filter((player) => player.committed >= level),
+    };
+  });
+}
+
+function settle(table: Table, showdown: boolean): void {
+  const winnings = new Map<Player, number>();
+  const hands = new Map(
+    showdown
+      ? table.players
+          .filter(isContender)
+          .map((player) => [player, evaluateHand([...player.cards, ...table.board])] as const)
+      : [],
+  );
+
+  for (const pot of buildPots(table)) {
+    const scoreOf = (player: Player) => hands.get(player)?.score ?? 0;
+    const best = Math.max(...pot.eligible.map(scoreOf));
+    const winners = clockwise(
+      pot.eligible.filter((player) => scoreOf(player) === best),
+      table.buttonSeat,
+    );
+    const share = Math.floor(pot.amount / winners.length);
+    const oddChips = pot.amount % winners.length;
+    winners.forEach((player, index) => {
+      const won = share + (index < oddChips ? 1 : 0);
+      winnings.set(player, (winnings.get(player) ?? 0) + won);
+    });
+  }
+
+  for (const [player, amount] of winnings) player.chips += amount;
+  table.winners = [...winnings].map(([player, amount]) => ({
+    playerId: player.id,
+    amount,
+    hand: hands.get(player)?.name ?? null,
+  }));
+  table.phase = 'result';
+  table.turnId = null;
+  table.showdown = showdown;
+}

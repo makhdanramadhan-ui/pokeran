@@ -14,14 +14,12 @@ import {
   act,
   actOnTimeout,
   addPlayer,
-  clearHand,
   createTable,
   dealRunout,
   isHandRunning,
   MAX_PLAYERS,
-  refillChips,
   removePlayer,
-  startHand,
+  startNextHand,
   type Player,
   type Table,
 } from '../shared/table.ts';
@@ -46,8 +44,10 @@ const DISCONNECTED_TURN_MS = 15_000;
 const AWAY_TURN_MS = 3_000;
 const RUNOUT_MS = 1_600;
 const RESULT_MS = 7_000;
+const CHAMPION_MS = 10_000;
 const IDLE_ROOM_MS = 6 * 60 * 60 * 1000;
 const MAX_MESSAGE_LENGTH = 512;
+const STORAGE_KEY = 'room:v2';
 
 export class Room extends DurableObject<Env> {
   private state: RoomState | null = null;
@@ -56,7 +56,7 @@ export class Room extends DurableObject<Env> {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
-      this.state = (await ctx.storage.get<RoomState>('room')) ?? null;
+      this.state = (await ctx.storage.get<RoomState>(STORAGE_KEY)) ?? null;
       for (const player of this.state?.table.players ?? []) {
         if (this.socketsOf(player).length === 0) player.disconnectedAt ??= Date.now();
       }
@@ -104,7 +104,10 @@ export class Room extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    if (!this.state) return;
+    if (!this.state) {
+      await this.ctx.storage.deleteAll();
+      return;
+    }
     const { table, timer } = this.state;
 
     if (!timer) {
@@ -116,7 +119,7 @@ export class Room extends DurableObject<Env> {
     } else if (Date.now() >= timer.endsAt) {
       if (table.phase === 'betting') actOnTimeout(table);
       else if (table.phase === 'runout') dealRunout(table);
-      else if (!startHand(table, shuffledDeck())) clearHand(table);
+      else startNextHand(table, shuffledDeck());
     }
     await this.commit(this.state);
   }
@@ -159,13 +162,10 @@ export class Room extends DurableObject<Env> {
   ): void {
     switch (message.type) {
       case 'start':
-        if (table.phase === 'lobby') startHand(table, shuffledDeck());
+        if (table.phase === 'lobby') startNextHand(table, shuffledDeck());
         break;
       case 'act':
         if (act(table, player, message.action)) player.away = false;
-        break;
-      case 'refill':
-        refillChips(table, player);
         break;
       case 'back':
         player.away = false;
@@ -228,6 +228,7 @@ export class Room extends DurableObject<Env> {
     if (table.phase === 'lobby') return null;
     if (table.phase === 'runout') return RUNOUT_MS;
     if (table.phase === 'result') return RESULT_MS;
+    if (table.phase === 'champion') return CHAMPION_MS;
     const player = table.players.find((other) => other.id === table.turnId);
     if (player?.away) return AWAY_TURN_MS;
     return player?.disconnectedAt === null ? TURN_MS : DISCONNECTED_TURN_MS;
@@ -242,7 +243,7 @@ export class Room extends DurableObject<Env> {
 
   private async commit(state: RoomState): Promise<void> {
     state.timer = this.nextTimer(state);
-    await this.ctx.storage.put('room', state);
+    await this.ctx.storage.put(STORAGE_KEY, state);
     await this.ctx.storage.setAlarm(state.timer?.endsAt ?? Date.now() + IDLE_ROOM_MS);
     this.broadcast(state);
   }

@@ -4,12 +4,14 @@ import {
   optionsFor,
   potOf,
   type Action,
+  type Move,
   type Options,
   type Phase,
   type Player,
   type Status,
   type Street,
   type Table,
+  type TableEvent,
   type Winner,
 } from './table.ts';
 
@@ -24,7 +26,6 @@ export type ClientMessage =
   | { type: 'join'; name: string; token: string | null }
   | { type: 'start' }
   | { type: 'act'; action: Action }
-  | { type: 'refill' }
   | { type: 'back' }
   | { type: 'leave' };
 
@@ -40,13 +41,14 @@ export interface PlayerView {
   name: string;
   seat: number;
   chips: number;
-  refills: number;
+  points: number;
+  inRound: boolean;
   connected: boolean;
   away: boolean;
   status: Status;
   cards: Card[] | null;
   bet: number;
-  lastAction: string | null;
+  lastMove: Move | null;
 }
 
 export interface TableView {
@@ -54,6 +56,11 @@ export interface TableView {
   phase: Phase;
   street: Street;
   handNumber: number;
+  roundNumber: number;
+  roundRunning: boolean;
+  bigBlind: number;
+  championId: string | null;
+  lastEvent: TableEvent | null;
   buttonSeat: number;
   players: PlayerView[];
   board: Card[];
@@ -72,19 +79,25 @@ export function viewFor(table: Table, you: Player, timer: TableView['timer']): T
     phase: table.phase,
     street: table.street,
     handNumber: table.handNumber,
+    roundNumber: table.roundNumber,
+    roundRunning: table.roundRunning,
+    bigBlind: table.bigBlind,
+    championId: table.championId,
+    lastEvent: table.lastEvent,
     buttonSeat: table.buttonSeat,
     players: table.players.map((player) => ({
       id: player.id,
       name: player.name,
       seat: player.seat,
       chips: player.chips,
-      refills: player.refills,
+      points: player.points,
+      inRound: player.inRound,
       connected: player.disconnectedAt === null,
       away: player.away,
       status: player.status,
       cards: player === you || (revealAll && isContender(player)) ? player.cards : null,
       bet: player.bet,
-      lastAction: player.lastAction,
+      lastMove: player.lastMove,
     })),
     board: table.board,
     pot: potOf(table),
@@ -134,7 +147,6 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       return action && { type: 'act', action };
     }
     case 'start':
-    case 'refill':
     case 'back':
     case 'leave':
       return { type: value.type };

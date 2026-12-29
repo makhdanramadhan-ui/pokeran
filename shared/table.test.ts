@@ -11,9 +11,8 @@ import {
   isReady,
   MAX_PLAYERS,
   optionsFor,
-  refillChips,
   removePlayer,
-  startHand,
+  startNextHand,
   type Player,
   type Table,
 } from './table.ts';
@@ -24,8 +23,11 @@ function tableWith(...stacks: number[]): Table {
   const table = createTable();
   stacks.forEach((chips, index) => {
     const player = addPlayer(table, { id: `p${index}`, token: `t${index}`, name: `P${index}` });
-    if (player) player.chips = chips;
+    if (!player) return;
+    player.chips = chips;
+    player.inRound = true;
   });
+  table.roundRunning = true;
   return table;
 }
 
@@ -90,7 +92,7 @@ test('hand tiebreakers follow the best five cards', () => {
 
 test('heads-up button posts the small blind and acts last after the flop', () => {
   const table = tableWith(1000, 1000);
-  assert.ok(startHand(table, shuffledDeck()));
+  assert.ok(startNextHand(table, shuffledDeck()));
   const button = onTurn(table);
   assert.equal(button.seat, table.buttonSeat);
   assert.equal(button.bet, 10);
@@ -102,7 +104,7 @@ test('heads-up button posts the small blind and acts last after the flop', () =>
 
 test('big blind keeps the option to raise after limps', () => {
   const table = tableWith(1000, 1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   act(table, onTurn(table), { kind: 'call' });
   act(table, onTurn(table), { kind: 'call' });
   assert.equal(table.street, 'preflop');
@@ -111,7 +113,7 @@ test('big blind keeps the option to raise after limps', () => {
 
 test('side pots pay each all-in only what they covered', () => {
   const table = tableWith(100, 300, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   rig(table, { 0: 'As Ah', 1: 'Ks Kh', 2: 'Qs Qh' }, '2c 7d 9h Jc 3s');
   act(table, player(table, 0), { kind: 'raise', to: 100 });
   act(table, player(table, 1), { kind: 'raise', to: 300 });
@@ -125,7 +127,7 @@ test('side pots pay each all-in only what they covered', () => {
 
 test('split pots give the odd chip to the first winner left of the button', () => {
   const table = tableWith(1000, 1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   rig(table, { 0: 'As Kh', 1: '2s 3h', 2: 'Ad Kc' }, 'Qc Jd Th 4c 5s');
   act(table, player(table, 0), { kind: 'raise', to: 45 });
   act(table, player(table, 1), { kind: 'call' });
@@ -138,7 +140,7 @@ test('split pots give the odd chip to the first winner left of the button', () =
 
 test('a short all-in does not reopen raising for players who already acted', () => {
   const table = tableWith(1000, 1000, 130);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   act(table, player(table, 0), { kind: 'raise', to: 100 });
   act(table, player(table, 1), { kind: 'call' });
   act(table, player(table, 2), { kind: 'raise', to: 130 });
@@ -148,7 +150,7 @@ test('a short all-in does not reopen raising for players who already acted', () 
 
 test('illegal actions are refused without changing the table', () => {
   const table = tableWith(1000, 1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   const before = structuredClone(table);
   const current = onTurn(table);
   assert.equal(act(table, current, { kind: 'check' }), false);
@@ -161,7 +163,7 @@ test('illegal actions are refused without changing the table', () => {
 
 test('everyone folding returns the uncalled bet and hides the cards', () => {
   const table = tableWith(1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   const raiser = onTurn(table);
   act(table, raiser, { kind: 'raise', to: 500 });
   const folder = onTurn(table);
@@ -174,7 +176,7 @@ test('everyone folding returns the uncalled bet and hides the cards', () => {
 
 test('views never expose the deck, tokens or live opponent cards', () => {
   const table = tableWith(1000, 1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   const you = player(table, 0);
   const serialized = JSON.stringify(viewFor(table, you, null));
   const hidden = [...table.deck, ...player(table, 1).cards, ...player(table, 2).cards];
@@ -185,19 +187,19 @@ test('views never expose the deck, tokens or live opponent cards', () => {
 
 test('leaving mid-hand folds, keeps the bet in the pot and frees the seat later', () => {
   const table = tableWith(1000, 1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   removePlayer(table, player(table, 1));
   assert.equal(onTurn(table).id, 'p0');
   act(table, player(table, 0), { kind: 'fold' });
   assert.equal(table.phase, 'result');
   assert.equal(player(table, 2).chips, 1010);
-  assert.ok(startHand(table, shuffledDeck()));
+  assert.ok(startNextHand(table, shuffledDeck()));
   assert.equal(table.players.length, 2);
 });
 
 test('a timeout checks or folds and sits the player out of the next hand', () => {
   const table = tableWith(1000, 1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   const slow = onTurn(table);
   actOnTimeout(table);
   assert.equal(slow.status, 'folded');
@@ -206,22 +208,74 @@ test('a timeout checks or folds and sits the player out of the next hand', () =>
 
 test('blinds larger than both stacks still resolve', () => {
   const table = tableWith(5, 5);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   dealToResult(table);
   assert.equal(totalChips(table), 10);
 });
 
-test('refill is only available to a busted player outside a running hand', () => {
+test('the last player with chips earns one point and a fresh round follows', () => {
   const table = tableWith(1000, 1000);
-  startHand(table, shuffledDeck());
+  startNextHand(table, shuffledDeck());
   rig(table, { 0: 'As Ah', 1: 'Ks Kh' }, '2c 7d 9h Jc 3s');
   act(table, onTurn(table), { kind: 'raise', to: 1000 });
   act(table, onTurn(table), { kind: 'call' });
-  assert.equal(refillChips(table, player(table, 1)), false);
   dealToResult(table);
-  assert.equal(refillChips(table, player(table, 0)), false);
-  assert.ok(refillChips(table, player(table, 1)));
-  assert.equal(player(table, 1).chips, 1000);
+  const latecomer = addPlayer(table, { id: 'p2', token: 't2', name: 'P2' });
+  assert.equal(latecomer?.chips, 0);
+
+  assert.equal(startNextHand(table, shuffledDeck()), false);
+  assert.equal(table.phase, 'champion');
+  assert.equal(table.championId, 'p0');
+  assert.deepEqual(table.players.map(({ points }) => points), [1, 0, 0]);
+
+  assert.ok(startNextHand(table, shuffledDeck()));
+  assert.equal(table.roundNumber, 1);
+  assert.deepEqual(table.players.map(({ chips, bet }) => chips + bet), [1000, 1000, 1000]);
+  assert.deepEqual(table.players.map(({ points }) => points), [1, 0, 0]);
+});
+
+test('eliminated players are not dealt in while the round continues', () => {
+  const table = tableWith(0, 1000, 1000);
+  assert.ok(startNextHand(table, shuffledDeck()));
+  assert.equal(player(table, 0).status, 'idle');
+  assert.deepEqual(player(table, 0).cards, []);
+  assert.equal(optionsFor(table, player(table, 0)), null);
+});
+
+test('a player who stays absent is blinded, then dropped so the round can end', () => {
+  const table = tableWith(1000, 1000);
+  player(table, 1).disconnectedAt = 1;
+  let hands = 0;
+  while (startNextHand(table, shuffledDeck())) {
+    assert.ok(++hands < 20);
+    while (table.phase === 'betting') {
+      const current = onTurn(table);
+      if (current.id === 'p1') actOnTimeout(table);
+      else if (!act(table, current, { kind: 'check' })) act(table, current, { kind: 'call' });
+    }
+  }
+  assert.equal(hands, 5);
+  assert.equal(table.championId, 'p0');
+});
+
+test('a round pauses instead of dealing while everyone is absent', () => {
+  const table = tableWith(1000, 1000);
+  for (const absent of table.players) absent.disconnectedAt = 1;
+  assert.equal(startNextHand(table, shuffledDeck()), false);
+  assert.equal(table.phase, 'lobby');
+  assert.ok(table.roundRunning);
+  assert.equal(totalChips(table), 2000);
+});
+
+test('the round goes to the remaining player when everyone else leaves', () => {
+  const table = tableWith(1000, 1000);
+  startNextHand(table, shuffledDeck());
+  removePlayer(table, player(table, 1));
+  startNextHand(table, shuffledDeck());
+  assert.equal(table.championId, 'p0');
+  assert.equal(startNextHand(table, shuffledDeck()), false);
+  assert.equal(table.phase, 'lobby');
+  assert.equal(player(table, 0).chips, 1000);
 });
 
 test('an eleventh player is refused', () => {
@@ -233,7 +287,7 @@ test('random play conserves chips and always finishes for every table size', () 
   for (let size = 2; size <= MAX_PLAYERS; size++) {
     const table = tableWith(...Array.from({ length: size }, (_, index) => 100 + index * 170));
     const expected = totalChips(table);
-    for (let round = 0; round < 300 && startHand(table, shuffledDeck()); round++) {
+    for (let round = 0; round < 300 && startNextHand(table, shuffledDeck()); round++) {
       let steps = 0;
       while (table.phase !== 'result') {
         assert.ok(++steps < 500);

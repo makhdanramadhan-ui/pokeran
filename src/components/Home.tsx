@@ -3,6 +3,7 @@ import type { Card } from '../../shared/cards.ts';
 import { MAX_NAME_LENGTH, ROOM_CODE_LENGTH } from '../../shared/protocol.ts';
 import { navigate } from '../navigation.ts';
 import { loadName, saveName } from '../storage.ts';
+import { InstallButton } from './InstallButton.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { RulesDialog } from './RulesDialog.tsx';
 
@@ -80,6 +81,7 @@ export function Home() {
             <button className="button">Gabung</button>
           </div>
         </form>
+        <InstallButton />
       </div>
     </main>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ClientMessage, PlayerView, TableView } from '../../shared/protocol.ts';
-import { BIG_BLIND, SMALL_BLIND, STARTING_CHIPS, type Action, type Options } from '../../shared/table.ts';
+import type { Action, Options } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
 
 interface ControlsProps {
@@ -21,19 +21,6 @@ export function Controls({ view, you, send }: ControlsProps) {
     );
   }
 
-  const handRunning = view.phase === 'betting' || view.phase === 'runout';
-  const stillPlaying = handRunning && (you.status === 'active' || you.status === 'allin');
-
-  if (you.chips === 0 && !stillPlaying) {
-    return (
-      <div className="controls">
-        <p>Chip kamu habis.</p>
-        <button className="button button-primary" onClick={() => send({ type: 'refill' })}>
-          Ambil {formatChips(STARTING_CHIPS)} chip lagi
-        </button>
-      </div>
-    );
-  }
   if (you.away) {
     return (
       <div className="controls">
@@ -45,18 +32,16 @@ export function Controls({ view, you, send }: ControlsProps) {
     );
   }
   if (view.phase === 'lobby') {
-    const ready = view.players.filter(
-      (player) => player.connected && !player.away && player.chips > 0,
-    ).length;
+    const ready = view.players.filter((player) => player.connected && !player.away).length;
     return (
       <div className="controls">
         <p>{ready} pemain siap</p>
         <button
           className="button button-primary"
-          disabled={ready < 2}
+          disabled={!view.roundRunning && ready < 2}
           onClick={() => send({ type: 'start' })}
         >
-          Mulai main
+          {view.roundRunning ? 'Lanjutkan ronde' : 'Mulai main'}
         </button>
       </div>
     );
@@ -65,9 +50,13 @@ export function Controls({ view, you, send }: ControlsProps) {
 }
 
 function waitingText(view: TableView, you: PlayerView): string {
-  if (view.phase === 'result') return 'Ronde berikutnya sebentar lagi';
-  if (you.status === 'idle') return 'Kamu ikut di ronde berikutnya';
-  if (you.status === 'folded') return 'Kamu fold. Tunggu ronde ini selesai';
+  if (view.phase === 'champion') return 'Ronde berikutnya mulai sebentar lagi';
+  if (!you.inRound) return 'Kamu ikut di ronde berikutnya. Nonton dulu ya';
+  if (you.chips === 0 && you.status !== 'allin') {
+    return 'Chip kamu habis. Tunggu sampai ronde ini ada juaranya';
+  }
+  if (view.phase === 'result') return 'Kartu berikutnya dibagi sebentar lagi';
+  if (you.status === 'folded') return 'Kamu fold. Tunggu kartu berikutnya';
   if (you.status === 'allin') return 'Kamu all-in';
   return 'Tunggu giliran kamu';
 }
@@ -100,7 +89,7 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
             <button
               className="button button-small"
               aria-label="Kurangi taruhan"
-              onClick={() => setAmount(clamp(amount - BIG_BLIND))}
+              onClick={() => setAmount(clamp(amount - view.bigBlind))}
             >
               −
             </button>
@@ -109,14 +98,14 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
               aria-label="Jumlah taruhan"
               min={raise.min}
               max={raise.max}
-              step={raise.max - raise.min > BIG_BLIND ? SMALL_BLIND : 1}
+              step={raise.max - raise.min > view.bigBlind ? view.bigBlind / 2 : 1}
               value={amount}
               onChange={(event) => setAmount(event.target.valueAsNumber)}
             />
             <button
               className="button button-small"
               aria-label="Tambah taruhan"
-              onClick={() => setAmount(clamp(amount + BIG_BLIND))}
+              onClick={() => setAmount(clamp(amount + view.bigBlind))}
             >
               +
             </button>

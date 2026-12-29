@@ -21,7 +21,7 @@ export function HoldemTable({ view, ...room }: RoomProps<HoldemView>) {
       {...room}
       view={view}
       subtitle={`blind ${formatChips(view.bigBlind / 2)}/${formatChips(view.bigBlind)}`}
-      leaveWarning="Keluar dari meja? Chip dan poin kamu bakal hilang."
+      leaveWarning="Chip dan poin kamu di meja ini bakal hilang."
       dock={
         <>
           <YourHand you={you} view={view} revision={revision} />

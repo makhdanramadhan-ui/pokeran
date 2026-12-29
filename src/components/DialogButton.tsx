@@ -1,4 +1,5 @@
 import { useId, useRef, type ReactNode } from 'react';
+import { closeDialog } from '../closeDialog.ts';
 import { Icon } from './Icon.tsx';
 
 interface DialogButtonProps {
@@ -18,7 +19,7 @@ export function DialogButton({ className, label, title, trigger, children }: Dia
         type="button"
         className={className}
         aria-label={label}
-        title={label}
+        aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
         {trigger}
@@ -26,11 +27,15 @@ export function DialogButton({ className, label, title, trigger, children }: Dia
       <dialog ref={dialog} className="dialog" aria-labelledby={titleId}>
         <div className="dialog-header">
           <h2 id={titleId}>{title}</h2>
-          <form method="dialog">
-            <button className="icon-button" aria-label="Tutup">
-              <Icon name="close" />
-            </button>
-          </form>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Tutup"
+            data-sound="back"
+            onClick={closeDialog}
+          >
+            <Icon name="close" />
+          </button>
         </div>
         {children}
       </dialog>

@@ -1,9 +1,10 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { RejectedPasskey } from '../../shared/protocol.ts';
 import { navigate, roomEntry } from '../navigation.ts';
 import { RoomConnection } from '../roomConnection.ts';
 import { loadName, saveName } from '../storage.ts';
 import { BantingTable } from './BantingTable.tsx';
+import { Form } from './Form.tsx';
 import { HoldemTable } from './HoldemTable.tsx';
 import { HonestyTable } from './HonestyTable.tsx';
 import { NameField } from './NameField.tsx';
@@ -74,8 +75,7 @@ export function Room({ code }: { code: string }) {
 function NameForm({ code, onSubmit }: { code: string; onSubmit: () => void }) {
   const [name, setName] = useState(loadName);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  function submit() {
     saveName(name);
     onSubmit();
   }
@@ -83,10 +83,10 @@ function NameForm({ code, onSubmit }: { code: string; onSubmit: () => void }) {
   return (
     <main className="notice">
       <h1>Gabung ke meja {code}</h1>
-      <form onSubmit={submit}>
+      <Form onSubmit={submit}>
         <NameField value={name} onChange={setName} autoFocus />
         <button className="button button-primary">Duduk</button>
-      </form>
+      </Form>
     </main>
   );
 }
@@ -106,22 +106,17 @@ interface PasskeyFormProps {
 function PasskeyForm({ code, problem, onSubmit }: PasskeyFormProps) {
   const [passkey, setPasskey] = useState('');
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    onSubmit(passkey);
-  }
-
   return (
     <main className="notice">
       <h1>Meja {code} privat</h1>
       <p role={problem === 'passkey_required' ? undefined : 'alert'}>{PASSKEY_MESSAGES[problem]}</p>
-      <form onSubmit={submit}>
+      <Form onSubmit={() => onSubmit(passkey)}>
         <PasskeyField label="Pass key" value={passkey} onChange={setPasskey} autoFocus />
         <button className="button button-primary">Masuk</button>
         <button type="button" className="button" onClick={() => navigate('/')}>
           Batal
         </button>
-      </form>
+      </Form>
     </main>
   );
 }

@@ -25,7 +25,7 @@ export function HonestyTable({ view, ...room }: RoomProps<HonestyView>) {
     <RoomShell
       {...room}
       view={view}
-      leaveWarning="Keluar dari meja? Poin kamu bakal hilang."
+      leaveWarning="Kartu kamu balik ke tumpukan dan poin kamu bakal hilang."
       dock={
         <HonestyHand
           key={`${view.roundNumber}:${isYourTurn}`}

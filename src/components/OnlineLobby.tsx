@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { GAMES, type GameId } from '../../shared/games.ts';
 import { ROOM_CODE_LENGTH } from '../../shared/protocol.ts';
 import { createRoom } from '../createRoom.ts';
 import { GAME_PATHS, navigate } from '../navigation.ts';
 import { loadName, saveName } from '../storage.ts';
 import { ChoiceGroup } from './ChoiceGroup.tsx';
+import { Form } from './Form.tsx';
 import { Icon } from './Icon.tsx';
 import { MenuFrame } from './MenuFrame.tsx';
 import { NameField } from './NameField.tsx';
@@ -20,8 +21,7 @@ export function OnlineLobby({ game }: { game: GameId }) {
   const [code, setCode] = useState('');
   const [status, setStatus] = useState<'idle' | 'creating' | 'failed'>('idle');
 
-  async function create(event: FormEvent) {
-    event.preventDefault();
+  async function create() {
     saveName(name);
     setStatus('creating');
     try {
@@ -37,11 +37,6 @@ export function OnlineLobby({ game }: { game: GameId }) {
     navigate(`/meja/${roomCode}`, { autoJoin: hasName });
   }
 
-  function joinByCode(event: FormEvent) {
-    event.preventDefault();
-    join(code);
-  }
-
   return (
     <MenuFrame
       title={`${GAMES[game].name} online`}
@@ -50,7 +45,7 @@ export function OnlineLobby({ game }: { game: GameId }) {
       className="menu-wide"
     >
       <div className="menu-column">
-        <form className="panel" onSubmit={create}>
+        <Form className="panel" onSubmit={create}>
           <h2>Bikin meja</h2>
           <NameField value={name} onChange={setName} />
           <ChoiceGroup
@@ -80,25 +75,29 @@ export function OnlineLobby({ game }: { game: GameId }) {
           {status === 'failed' && (
             <p role="alert">Meja gagal dibuat. Cek koneksi, lalu coba lagi.</p>
           )}
-        </form>
-        <form className="panel" onSubmit={joinByCode}>
-          <label htmlFor="code">Punya kode meja?</label>
-          <div className="code-row">
-            <input
-              id="code"
-              value={code}
-              onChange={(event) => setCode(event.target.value.toUpperCase())}
-              maxLength={ROOM_CODE_LENGTH}
-              pattern={`[A-Z0-9]{${ROOM_CODE_LENGTH}}`}
-              title={`${ROOM_CODE_LENGTH} huruf atau angka`}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              required
-            />
-            <button className="button">Gabung</button>
+        </Form>
+        <Form className="panel" onSubmit={() => join(code)}>
+          <div className="field">
+            <label htmlFor="code">Punya kode meja?</label>
+            <div className="code-row">
+              <input
+                id="code"
+                value={code}
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                maxLength={ROOM_CODE_LENGTH}
+                pattern={`[A-Z0-9]{${ROOM_CODE_LENGTH}}`}
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                required
+              />
+              <button className="button">Gabung</button>
+            </div>
+            <span className="field-error">
+              Kode meja itu {ROOM_CODE_LENGTH} huruf atau angka.
+            </span>
           </div>
-        </form>
+        </Form>
       </div>
       <RoomList game={game} onJoin={join} />
     </MenuFrame>

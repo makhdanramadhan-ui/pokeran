@@ -5,8 +5,18 @@
   height: 100dvh;
   min-height: 34rem;
   overflow: hidden;
+  background: var(--ground);
+  animation: enter-table 520ms var(--ease-out);
+  view-transition-name: screen;
   user-select: none;
   -webkit-user-select: none;
+}
+
+@keyframes enter-table {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
 }
 
 .room-header {

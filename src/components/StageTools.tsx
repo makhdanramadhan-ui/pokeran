@@ -31,7 +31,6 @@ export function EmotePicker({ connection }: { connection: RoomConnection }) {
         className="round-button"
         aria-label="Ejek lawan"
         aria-expanded={isOpen}
-        title="Ejek lawan"
         onClick={() => setIsOpen(!isOpen)}
       >
         <Icon name={isOpen ? 'close' : 'smile'} />
@@ -57,7 +56,6 @@ export function VoiceControls({ voice }: { voice: VoiceChat }) {
           type="button"
           className="round-button"
           aria-label="Nyalakan mic"
-          title="Nyalakan mic"
           disabled={isJoining}
           onClick={join}
         >
@@ -73,7 +71,6 @@ export function VoiceControls({ voice }: { voice: VoiceChat }) {
         type="button"
         className="round-button round-button-danger"
         aria-label="Keluar dari obrolan suara"
-        title="Keluar dari obrolan suara"
         onClick={() => voice.leave()}
       >
         <Icon name="hangUp" />
@@ -82,7 +79,6 @@ export function VoiceControls({ voice }: { voice: VoiceChat }) {
         type="button"
         className={`round-button ${state === 'live' ? 'round-button-live' : ''}`}
         aria-label={state === 'live' ? 'Bisukan mic' : 'Nyalakan mic'}
-        title={state === 'live' ? 'Bisukan mic' : 'Nyalakan mic'}
         disabled={problem !== null}
         onClick={() => voice.toggleMute()}
       >

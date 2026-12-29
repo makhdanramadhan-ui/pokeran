@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameId } from '../../shared/games.ts';
+import { closeDialog } from '../closeDialog.ts';
 import { hasSeenTutorial, markTutorialSeen } from '../storage.ts';
 import { Icon } from './Icon.tsx';
 import { TUTORIAL_STEPS, type TutorialStep } from './tutorialSteps.tsx';
@@ -29,7 +30,7 @@ export function Tutorial({ game, onClose }: TutorialProps) {
     <dialog ref={dialog} className="dialog tutorial" aria-labelledby="tutorial-title" onClose={finish}>
       <div className="tutorial-progress">
         <progress max={steps.length} value={index + 1} aria-label="Kemajuan tutorial" />
-        <button type="button" className="text-button" onClick={() => dialog.current?.close()}>
+        <button type="button" className="text-button" data-sound="back" onClick={closeDialog}>
           Lewati
         </button>
       </div>
@@ -39,6 +40,7 @@ export function Tutorial({ game, onClose }: TutorialProps) {
         <button
           type="button"
           className="button"
+          data-sound="back"
           disabled={index === 0}
           onClick={() => setIndex(index - 1)}
         >
@@ -47,7 +49,7 @@ export function Tutorial({ game, onClose }: TutorialProps) {
         <button
           type="button"
           className="button button-primary"
-          onClick={() => (isLast ? dialog.current?.close() : setIndex(index + 1))}
+          onClick={(event) => (isLast ? closeDialog(event) : setIndex(index + 1))}
         >
           {isLast ? 'Gas main!' : 'Lanjut'}
         </button>
@@ -69,7 +71,7 @@ export function TutorialButton({ game, opensOnFirstVisit = false }: TutorialButt
         type="button"
         className="icon-button"
         aria-label="Cara main"
-        title="Cara main"
+        aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
       >
         <Icon name="help" />

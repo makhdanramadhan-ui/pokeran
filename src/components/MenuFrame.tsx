@@ -21,7 +21,7 @@ export function MenuFrame({ title, backTo, game, className = '', children }: Men
           type="button"
           className="icon-button"
           aria-label="Kembali"
-          title="Kembali"
+          data-sound="back"
           onClick={() => navigate(backTo)}
         >
           <Icon name="back" />

@@ -53,7 +53,7 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 - AI berjalan di server dan hanya memakai kartunya sendiri serta informasi yang terlihat di meja.
 - Hold'em: AI memperkirakan peluang menang dengan simulasi. Easy sering salah hitung, Hard menghitung harga taruhan dan sesekali menggertak.
 - Poker: Easy asal keluar, Medium memilih kartu terendah yang sah, Hard merencanakan sisa kartunya.
-- Kartu Kejujuran: Easy menebak acak, Medium mengingat 5 pertanyaan terakhir, Hard mengingat semuanya.
+- Kartu Kejujuran: Easy lebih sering menebak acak, Medium mengingat 10 pertanyaan terakhir, Hard mengingat semuanya.
 - Permainan dijeda selama tidak ada pemain manusia yang aktif.
 
 ## Fitur
@@ -110,7 +110,7 @@ npx wrangler secret put TURN_KEY_API_TOKEN
 
 | Aset | Pembuat | Lisensi |
 | --- | --- | --- |
-| Karakter dan mesin kasino (Mini Characters, Mini Arcade), suara kartu dan chip (Casino Audio) | [Kenney](https://kenney.nl) | CC0 |
+| Karakter dan mesin kasino (Mini Characters, Mini Arcade), suara kartu dan chip (Casino Audio), suara tombol (Interface Sounds) | [Kenney](https://kenney.nl) | CC0 |
 | Musik "Chill (Loopable)" dan "Jazz improvisation looped" | [Alex McCulloch / Pro Sensory](https://opengameart.org/users/pro-sensory) | CC0 |
 | Musik "Coffee House Bump" | [oatcog](https://opengameart.org/content/coffee-house-bump) | CC0 |
 | Rekaman emote: tawa, tangis, ayam, marah, alarm, tepuk tangan, menguap | [Joseph Sardin, BigSoundBank](https://bigsoundbank.com) | CC0 |
@@ -118,5 +118,5 @@ npx wrangler secret put TURN_KEY_API_TOKEN
 | Tawa "Maniacal Laughter Pack 1" | [Nocturnal_Vanguard](https://opengameart.org/content/maniacal-laughter-pack-1) | CC0 |
 | "OoOoOoOoOoOoOo" | [OpenGameArt](https://opengameart.org/content/oooooooooooooo) | CC0 |
 | Free Crowd Cheering Sounds, dipotong dan dicampur | [Gregor Quendel](https://gregorquendel.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Suara bom dan salah tebak | Dibuat sendiri dengan sintesis | CC0 |
+| Suara bom, salah tebak, dan pindah layar | Dibuat sendiri dengan sintesis | CC0 |
 | Teriakan "All in!", disintesis dengan [Piper](https://github.com/OHF-Voice/piper1-gpl) dari suara LibriTTS-R | [LibriTTS-R](http://www.openslr.org/141/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

@@ -21,6 +21,14 @@ const SOUNDS = {
   bankrupt: ['bust'],
   win: ['win'],
   champion: ['champion'],
+  uiTap: ['ui-tap'],
+  uiBack: ['ui-back'],
+  uiChoose: ['ui-choose'],
+  uiPlay: ['ui-play'],
+  uiPopup: ['ui-popup'],
+  uiToggle: ['ui-toggle'],
+  uiError: ['ui-error'],
+  uiWhoosh: ['ui-whoosh'],
 } as const;
 
 export type SoundName = keyof typeof SOUNDS;
@@ -90,6 +98,12 @@ class GameAudio {
     if (document.hidden && name !== 'turn') return;
     const files = SOUNDS[name];
     this.playFile(files[Math.floor(Math.random() * files.length)] as string, delayMs, volume);
+  }
+
+  playOnGesture(name: SoundName): void {
+    void this.getContext()
+      .resume()
+      .then(() => this.play(name));
   }
 
   playEmote(emote: EmoteId): void {

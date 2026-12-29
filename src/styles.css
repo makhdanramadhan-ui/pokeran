@@ -148,6 +148,55 @@ button {
   background: rgb(255 197 58 / 0.16);
 }
 
+@media (hover: hover) {
+  .icon-button[aria-label],
+  .round-button[aria-label] {
+    position: relative;
+  }
+
+  .icon-button[aria-label]::after,
+  .round-button[aria-label]::after {
+    content: attr(aria-label);
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + 0.3rem);
+    right: 0;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--gold-deep);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 0.85rem;
+    font-weight: 650;
+    line-height: 1.3;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms;
+  }
+
+  .icon-button:first-child::after,
+  .stage-tool-left .round-button::after {
+    right: auto;
+    left: 0;
+  }
+
+  .round-button[aria-label]::after {
+    top: auto;
+    bottom: calc(100% + 0.4rem);
+  }
+
+  .icon-button:hover::after,
+  .round-button:not([aria-expanded='true']):hover::after {
+    opacity: 1;
+    transition-delay: 350ms;
+  }
+
+  .dialog .icon-button::after {
+    content: none;
+  }
+}
+
 .text-button {
   min-height: 2.75rem;
   padding: 0 0.5rem;
@@ -250,19 +299,30 @@ label {
 }
 
 .menu,
+.title-screen,
+.notice {
+  view-transition-name: screen;
+}
+
+.menu,
 .title-screen {
   position: relative;
   min-height: 100dvh;
 }
 
-.menu::before,
-.title-screen::before {
+body::before {
   content: '';
   position: fixed;
   z-index: -1;
   inset: 0;
   background:
     linear-gradient(rgb(36 10 18 / 0.72), rgb(36 10 18 / 0.93) 62%),
+    url('/casino.webp') top center / cover;
+}
+
+body:has(.title-screen)::before {
+  background:
+    radial-gradient(circle at 50% 55%, rgb(36 10 18 / 0.88), rgb(36 10 18 / 0.45) 75%),
     url('/casino.webp') top center / cover;
 }
 
@@ -273,12 +333,6 @@ label {
   justify-content: center;
   padding: 1.5rem;
   text-align: center;
-}
-
-.title-screen::before {
-  background:
-    radial-gradient(circle at 50% 55%, rgb(36 10 18 / 0.88), rgb(36 10 18 / 0.45) 75%),
-    url('/casino.webp') top center / cover;
 }
 
 .title-tools {
@@ -370,27 +424,6 @@ label {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.6rem;
-}
-
-.dialog.welcome {
-  width: min(100% - 1.5rem, 26rem);
-  text-align: center;
-}
-
-.welcome[open] {
-  display: grid;
-  justify-items: center;
-}
-
-.welcome h2 {
-  margin-top: 0.8rem;
-  color: var(--gold);
-  font-size: 1.6rem;
-}
-
-.welcome .button {
-  width: 100%;
-  margin-top: 1.2rem;
 }
 
 .menu {
@@ -530,6 +563,20 @@ label {
   gap: 0.4rem;
 }
 
+.field-error {
+  display: none;
+  color: #ff9d96;
+  font-size: 0.92rem;
+}
+
+form[data-attempted] .field:has(:invalid) .field-error {
+  display: block;
+}
+
+form[data-attempted] .field input:invalid {
+  border-color: var(--red);
+}
+
 .passkey-input {
   font-size: 1.3rem;
   letter-spacing: 0.5em;
@@ -621,6 +668,137 @@ label {
 .notice form {
   display: grid;
   gap: 0.6rem;
+}
+
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(5rem) rotate(var(--tilt, 0deg)) scale(0.88);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.6rem);
+  }
+}
+
+@keyframes fan-out {
+  from {
+    rotate: 0deg;
+    transform: translateY(3rem) scale(0.8);
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.035);
+  }
+}
+
+.menu-option {
+  animation: deal-in 480ms var(--ease-out) backwards;
+}
+
+.menu-option:nth-child(1) { --tilt: -7deg; animation-delay: 60ms; }
+.menu-option:nth-child(2) { --tilt: 5deg; animation-delay: 140ms; }
+.menu-option:nth-child(3) { --tilt: 9deg; animation-delay: 220ms; }
+
+.panel,
+.rooms,
+.title-screen h1,
+.title-slogan,
+.title-summary,
+.title-actions {
+  animation: rise-in 460ms var(--ease-out) backwards;
+}
+
+.fan .card {
+  animation: fan-out 600ms var(--ease-out) backwards;
+}
+
+.panel + .panel,
+.title-slogan {
+  animation-delay: 80ms;
+}
+
+.rooms,
+.title-summary {
+  animation-delay: 140ms;
+}
+
+.title-actions {
+  animation-delay: 260ms;
+}
+
+.play-button {
+  animation:
+    deal-in 520ms var(--ease-out) 180ms backwards,
+    breathe 2.6s ease-in-out 1.2s infinite;
+}
+
+.play-button:hover {
+  animation-play-state: running, paused;
+}
+
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+}
+
+::view-transition-old(screen) {
+  animation: slide-out 200ms ease-in both;
+}
+
+::view-transition-new(screen) {
+  animation: slide-in 380ms var(--ease-out) both;
+}
+
+:root {
+  --travel: 5rem;
+}
+
+:root[data-motion$='back'] {
+  --travel: -5rem;
+}
+
+:root[data-motion^='zoom']::view-transition-old(screen) {
+  animation-name: zoom-out;
+}
+
+:root[data-motion^='zoom']::view-transition-new(screen) {
+  animation-name: zoom-in;
+}
+
+@keyframes slide-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--travel) * -1));
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--travel));
+  }
+}
+
+@keyframes zoom-out {
+  to {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
 }
 
 .code-row {
@@ -731,22 +909,84 @@ label {
   max-height: calc(100dvh - 1.5rem);
   margin: auto;
   padding: 1.25rem;
-  border: 2px solid var(--gold-deep);
-  border-radius: 16px;
-  background: var(--panel);
+  border: 3px solid var(--gold);
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 0, var(--panel-raised), var(--panel) 65%);
+  box-shadow: 0 0 0 6px rgb(20 4 9 / 0.55), 0 24px 60px rgb(0 0 0 / 0.6);
   color: var(--text);
   text-align: left;
   scrollbar-color: var(--line) transparent;
 }
 
+.dialog[open] {
+  animation: dialog-in 280ms var(--ease-out);
+}
+
 .dialog::backdrop {
-  background: rgb(14 3 7 / 0.78);
+  background: rgb(14 3 7 / 0.74);
+  animation: backdrop-in 200ms ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.2rem) scale(0.92);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.dialog-header h2 {
+  color: var(--gold);
+}
+
+.dialog.popup {
+  width: min(100% - 1.5rem, 25rem);
+  padding: 1.5rem 1.25rem 1.25rem;
+  text-align: center;
+}
+
+.popup h2 {
+  color: var(--gold);
+  font-size: 1.7rem;
+}
+
+.popup p {
+  text-wrap: balance;
+}
+
+.popup-art {
+  --card-width: 3.6rem;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.popup-art .card:first-child {
+  rotate: -9deg;
+}
+
+.popup-art .card:last-child {
+  margin-left: -1.1rem;
+  rotate: 9deg;
+}
+
+.popup-actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.6rem;
+  margin-top: 1.3rem;
 }
 
 .dialog p {
@@ -965,9 +1205,48 @@ label {
     width: min(100% - 1.5rem, 40rem);
     padding: 0.7rem 1rem;
   }
+
+  .dialog.popup {
+    padding: 0.9rem 1rem;
+  }
+
+  .popup-art {
+    --card-width: 2.6rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .popup-art img {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .popup-actions {
+    margin-top: 0.8rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .menu-option,
+  .panel,
+  .rooms,
+  .title-screen *,
+  .room {
+    animation: none;
+  }
+
+  ::view-transition-old(screen),
+  ::view-transition-new(screen) {
+    animation-name: backdrop-in;
+  }
+
+  ::view-transition-old(screen) {
+    animation-direction: reverse;
+  }
+
+  .dialog[open] {
+    animation: backdrop-in 200ms ease-out;
+  }
+
   .button,
   .play-button,
   .menu-option,

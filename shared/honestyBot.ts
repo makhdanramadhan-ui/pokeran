@@ -9,11 +9,12 @@ import {
   type Question,
 } from './honesty.ts';
 
-const MEMORY: Record<Difficulty, number> = { easy: 0, medium: 5, hard: Infinity };
+const EASY_ATTENTION_CHANCE = 0.4;
+const MEMORY: Record<Difficulty, number> = { easy: 5, medium: 10, hard: Infinity };
+const GUT_FEELING: Record<Difficulty, number> = { easy: 0.8, medium: 0.8, hard: 0.3 };
 const CERTAIN = 1_000;
 const DENIED_WEIGHT = 0.08;
 const SAME_RANK_WEIGHT = 2.5;
-const HUNCH = { min: 0.7, max: 1.3 };
 
 export interface Guess {
   targetId: string;
@@ -28,7 +29,7 @@ export function chooseQuestion(
 ): Guess | null {
   const cards = askableCards(player.hand);
   const targets = askableTargets(table, player);
-  if (difficulty === 'easy') {
+  if (difficulty === 'easy' && random() > EASY_ATTENTION_CHANCE) {
     const target = pickRandom(targets, random);
     const card = pickRandom(cards, random);
     return target && card ? { targetId: target.id, card } : null;
@@ -39,7 +40,7 @@ export function chooseQuestion(
   for (const card of cards) {
     const owned = player.hand.filter((other) => rankOf(other) === rankOf(card)).length;
     for (const target of targets) {
-      const hunch = HUNCH.min + random() * (HUNCH.max - HUNCH.min);
+      const hunch = 1 + (random() * 2 - 1) * GUT_FEELING[difficulty];
       const score = likelihood(card, target, remembered) * (1 + owned * 0.15) * hunch;
       if (!best || score > best.score) best = { guess: { targetId: target.id, card }, score };
     }

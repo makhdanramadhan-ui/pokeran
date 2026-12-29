@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Card } from '../../shared/cards.ts';
+import { closeDialog } from '../closeDialog.ts';
 import { navigate } from '../navigation.ts';
 import { hasSeenWelcome, loadLastRoom, markWelcomeSeen } from '../storage.ts';
 import { InstallButton } from './InstallButton.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
+import { PopupCard } from './PopupCard.tsx';
 import { SoundSettings } from './SoundSettings.tsx';
 
 const FAN: Card[] = ['Ts', 'Jh', 'Qc', 'Kd', 'As'];
@@ -42,44 +44,38 @@ export function TitleScreen() {
         )}
         <InstallButton />
       </div>
-      {isNew && <WelcomeDialog onClose={() => setIsNew(false)} />}
+      {isNew && <WelcomePopup onClose={() => setIsNew(false)} />}
     </main>
   );
 }
 
-function WelcomeDialog({ onClose }: { onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
-  function close() {
+function WelcomePopup({ onClose }: { onClose: () => void }) {
+  function finish() {
     markWelcomeSeen();
     onClose();
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="dialog welcome"
-      aria-labelledby="welcome-title"
-      onClose={close}
+    <PopupCard
+      art={<img src="/icon.svg" alt="" width="72" height="72" />}
+      title="Selamat datang di Pokeran Yuk!"
+      onClose={finish}
     >
-      <img src="/icon.svg" alt="" width="72" height="72" />
-      <h2 id="welcome-title">Selamat datang di Pokeran Yuk!</h2>
       <p>
         Kursi udah siap, kartu udah dikocok. Pilih modenya, lalu lawan teman kamu online atau
         latihan dulu lawan AI.
       </p>
       <p>Belum pernah main? Tenang, tiap mode ada tutorial singkatnya.</p>
-      <button
-        type="button"
-        className="button button-primary"
-        onClick={() => dialog.current?.close()}
-      >
-        Oke, masuk!
-      </button>
-    </dialog>
+      <div className="popup-actions">
+        <button
+          type="button"
+          className="button button-primary"
+          autoFocus
+          onClick={closeDialog}
+        >
+          Oke, masuk!
+        </button>
+      </div>
+    </PopupCard>
   );
 }

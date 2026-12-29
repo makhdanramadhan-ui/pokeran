@@ -18,7 +18,7 @@ export function BantingTable({ view, ...room }: RoomProps<BantingView>) {
     <RoomShell
       {...room}
       view={view}
-      leaveWarning="Keluar dari meja? Poin kamu bakal hilang."
+      leaveWarning="Poin kamu di meja ini bakal hilang."
       dock={
         <BantingHand
           key={view.roundNumber}

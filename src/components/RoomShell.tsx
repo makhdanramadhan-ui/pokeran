@@ -12,6 +12,7 @@ import { DialogButton } from './DialogButton.tsx';
 import { EffectBanner, EmoteBubbles } from './Effects.tsx';
 import { Icon } from './Icon.tsx';
 import { Leaderboard } from './Leaderboard.tsx';
+import { LeaveButton } from './LeaveButton.tsx';
 import { SoundSettings } from './SoundSettings.tsx';
 import { EmotePicker, VoiceControls } from './StageTools.tsx';
 import { TurnTimer } from './TurnTimer.tsx';
@@ -94,7 +95,6 @@ export function RoomShell({
   }
 
   function leave() {
-    if (!window.confirm(leaveWarning)) return;
     connection.leave();
     navigate(GAME_PATHS[view.game]);
   }
@@ -102,9 +102,7 @@ export function RoomShell({
   return (
     <main className={`room room-${view.game}`}>
       <header className="room-header">
-        <button type="button" className="icon-button" aria-label="Keluar" title="Keluar" onClick={leave}>
-          <Icon name="leave" />
-        </button>
+        <LeaveButton warning={leaveWarning} onLeave={leave} />
         <div className="room-title">
           <h1>
             {difficulty ? (
@@ -113,7 +111,7 @@ export function RoomShell({
               <>Meja <strong>{code}</strong></>
             )}
             {passkey && (
-              <span className="room-passkey" title="Pass key">
+              <span className="room-passkey">
                 <Icon name="lock" label="Pass key" />
                 {passkey}
               </span>

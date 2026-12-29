@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { DIFFICULTIES, type Difficulty } from '../../shared/difficulty.ts';
 import { GAMES, type GameId } from '../../shared/games.ts';
 import { createRoom } from '../createRoom.ts';
 import { GAME_PATHS } from '../navigation.ts';
 import { loadName, saveName } from '../storage.ts';
 import { ChoiceGroup } from './ChoiceGroup.tsx';
+import { Form } from './Form.tsx';
 import { MenuFrame } from './MenuFrame.tsx';
 import { NameField } from './NameField.tsx';
 
@@ -18,8 +19,7 @@ export function AiSetup({ game }: { game: GameId }) {
   const minOpponents = GAMES[game].minPlayers - 1;
   const maxOpponents = GAMES[game].capacity - 1;
 
-  async function start(event: FormEvent) {
-    event.preventDefault();
+  async function start() {
     saveName(name);
     setStatus('creating');
     try {
@@ -31,7 +31,7 @@ export function AiSetup({ game }: { game: GameId }) {
 
   return (
     <MenuFrame title={`${GAMES[game].name} lawan AI`} backTo={GAME_PATHS[game]} game={game}>
-      <form className="panel menu-column" onSubmit={start}>
+      <Form className="panel menu-column" onSubmit={start}>
         <ChoiceGroup
           legend="Tingkat kesulitan"
           name="difficulty"
@@ -72,7 +72,7 @@ export function AiSetup({ game }: { game: GameId }) {
         {status === 'failed' && (
           <p role="alert">Meja gagal dibuat. Cek koneksi, lalu coba lagi.</p>
         )}
-      </form>
+      </Form>
     </MenuFrame>
   );
 }

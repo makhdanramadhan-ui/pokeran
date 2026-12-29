@@ -17,7 +17,6 @@ export function PasskeyField({ label, value, onChange, autoFocus = false }: Pass
         onChange={(event) => onChange(event.target.value)}
         maxLength={PASSKEY_LENGTH}
         pattern={`\\S{${PASSKEY_LENGTH}}`}
-        title={`${PASSKEY_LENGTH} karakter tanpa spasi`}
         placeholder="••••"
         autoCapitalize="none"
         autoComplete="off"
@@ -25,6 +24,7 @@ export function PasskeyField({ label, value, onChange, autoFocus = false }: Pass
         spellCheck={false}
         required
       />
+      <span className="field-error">Pass key harus {PASSKEY_LENGTH} karakter tanpa spasi.</span>
     </label>
   );
 }

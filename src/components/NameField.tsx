@@ -19,6 +19,7 @@ export function NameField({ value, onChange, autoFocus = false }: NameFieldProps
         autoFocus={autoFocus}
         required
       />
+      <span className="field-error">Isi nama kamu dulu.</span>
     </label>
   );
 }

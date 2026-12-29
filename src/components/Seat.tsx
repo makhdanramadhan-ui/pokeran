@@ -45,7 +45,7 @@ export function Seat({ player, view, revision, isSpeaking, style }: SeatProps) {
       marker={
         view.handNumber > 0 &&
         player.seat === view.buttonSeat && (
-          <abbr className="dealer-button" title="Dealer">D</abbr>
+          <span className="dealer-button" role="img" aria-label="Dealer">D</span>
         )
       }
     >

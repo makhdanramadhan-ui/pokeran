@@ -1,21 +1,27 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { evaluateHand } from '../../shared/cards.ts';
 import type { PlayerView, TableView } from '../../shared/protocol.ts';
-import { MAX_PLAYERS, type TableEvent } from '../../shared/table.ts';
+import type { TableEvent } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
+import { highlightedCards } from '../highlights.ts';
 import { navigate } from '../navigation.ts';
+import { playerName } from '../players.ts';
 import type { RoomConnection } from '../roomConnection.ts';
+import { clockwiseFromYou } from '../scene/layout.ts';
+import { VoiceChat } from '../voiceChat.ts';
+import { CasinoStage } from './CasinoStage.tsx';
 import { Controls } from './Controls.tsx';
 import { Countdown } from './Countdown.tsx';
 import { DialogButton } from './DialogButton.tsx';
+import { EffectBanner, EmoteBubbles } from './Effects.tsx';
 import { Icon } from './Icon.tsx';
 import { Leaderboard } from './Leaderboard.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
-import { RulesDialog } from './RulesDialog.tsx';
 import { Seat } from './Seat.tsx';
-
-const BOARD_SLOTS = [0, 1, 2, 3, 4];
-const SEAT_RADIUS_PERCENT = 41;
+import { SoundSettings } from './SoundSettings.tsx';
+import { EmotePicker, VoiceControls } from './StageTools.tsx';
+import { TurnTimer } from './TurnTimer.tsx';
+import { TutorialButton } from './Tutorial.tsx';
 
 interface TableProps {
   code: string;
@@ -25,58 +31,37 @@ interface TableProps {
   connection: RoomConnection;
 }
 
-function seatPosition(index: number, count: number): CSSProperties {
-  const angle = Math.PI / 2 + (index * 2 * Math.PI) / count;
-  return {
-    left: `${50 + SEAT_RADIUS_PERCENT * Math.cos(angle)}%`,
-    top: `${50 + SEAT_RADIUS_PERCENT * Math.sin(angle)}%`,
-  };
-}
-
-function eventText({ move, amount }: TableEvent): string {
-  switch (move) {
-    case 'raise':
-      return `raise ke ${formatChips(amount)}`;
-    case 'call':
-    case 'bet':
-    case 'blind':
-      return `${move} ${formatChips(amount)}`;
-    case 'allin':
-      return `all-in ${formatChips(amount)}`;
-    case 'leave':
-      return 'keluar';
-    case 'fold':
-    case 'check':
-      return move;
-  }
-}
-
 export function Table({ code, view, revision, online, connection }: TableProps) {
   const [copied, setCopied] = useState(false);
+  const [voice] = useState(() => new VoiceChat(connection));
+  const { speaking } = useSyncExternalStore(voice.subscribe, voice.getSnapshot);
   const isYourTurn = view.turnId === view.youId;
 
   useEffect(() => {
-    document.title = isYourTurn ? 'Giliran kamu! | Pokeran' : `Meja ${code} | Pokeran`;
+    document.title = isYourTurn ? 'Giliran kamu! | Pokeran Yuk!' : `Meja ${code} | Pokeran Yuk!`;
     if (isYourTurn) navigator.vibrate?.(120);
     return () => {
-      document.title = 'Pokeran';
+      document.title = 'Pokeran Yuk!';
     };
   }, [isYourTurn, code]);
 
+  useEffect(() => {
+    voice.attach();
+    return () => voice.detach();
+  }, [voice]);
+
+  useEffect(() => voice.sync(view, online), [voice, view, online]);
+
   const you = view.players.find((player) => player.id === view.youId);
   if (!you) return null;
-
-  const clockwiseFromYou = view.players.toSorted(
-    (a, b) =>
-      ((a.seat - you.seat + MAX_PLAYERS) % MAX_PLAYERS) -
-      ((b.seat - you.seat + MAX_PLAYERS) % MAX_PLAYERS),
-  );
   const leaderboard = <Leaderboard players={view.players} youId={you.id} />;
 
   async function invite() {
     const url = window.location.href;
     if (navigator.share) {
-      await navigator.share({ title: 'Pokeran', text: `Gabung ke meja ${code}`, url }).catch(() => undefined);
+      await navigator
+        .share({ title: 'Pokeran Yuk!', text: `Gabung ke meja ${code}`, url })
+        .catch(() => undefined);
       return;
     }
     await navigator.clipboard.writeText(url);
@@ -104,9 +89,9 @@ export function Table({ code, view, revision, online, connection }: TableProps) 
             </p>
           )}
         </div>
-        <button type="button" className="button button-small" onClick={invite}>
+        <button type="button" className="button button-small invite" onClick={invite}>
           <Icon name="share" />
-          {copied ? 'Disalin' : 'Ajak'}
+          <span>{copied ? 'Disalin' : 'Ajak'}</span>
         </button>
         <DialogButton
           className="icon-button leaderboard-button"
@@ -116,44 +101,58 @@ export function Table({ code, view, revision, online, connection }: TableProps) 
         >
           {leaderboard}
         </DialogButton>
-        <RulesDialog />
+        <SoundSettings />
+        <TutorialButton />
       </header>
       {!online && <p className="offline" role="status">Koneksi putus. Menyambung lagi…</p>}
+
+      <CasinoStage view={view} connection={connection}>
+        {(layout, is3D) => (
+          <>
+            <ul className="seats">
+              {clockwiseFromYou(view).map((player, index) => (
+                <Seat
+                  key={player.id}
+                  player={player}
+                  view={view}
+                  revision={revision}
+                  isSpeaking={speaking.has(player.id)}
+                  style={{ left: `${layout.seats[index]?.x}%`, top: `${layout.seats[index]?.y}%` }}
+                />
+              ))}
+            </ul>
+            {view.pot > 0 && (
+              <p className="pot" style={{ left: `${layout.pot.x}%`, top: `${layout.pot.y}%` }}>
+                Pot <strong>{formatChips(view.pot)}</strong>
+              </p>
+            )}
+            <BoardCards view={view} isVisible={!is3D} />
+            <TableStatus view={view} style={{ left: `${layout.status.x}%`, top: `${layout.status.y}%` }} />
+            <EmoteBubbles connection={connection} view={view} layout={layout} />
+          </>
+        )}
+      </CasinoStage>
+      <EffectBanner connection={connection} />
 
       <aside className="leaderboard-panel">
         <h2>Leaderboard</h2>
         {leaderboard}
       </aside>
-
-      <section className="felt" aria-label="Meja">
-        <div className="ring">
-          <ul className="seats">
-            {clockwiseFromYou.map((player, index) => (
-              <li
-                key={player.id}
-                className={player.id === view.turnId ? 'seat-slot-turn' : undefined}
-                style={seatPosition(index, clockwiseFromYou.length)}
-              >
-                <Seat player={player} view={view} revision={revision} />
-              </li>
-            ))}
-          </ul>
-          <Board view={view} />
-          {view.phase === 'champion' && (
-            <div className="champion" role="status">
-              <Icon name="trophy" />
-              <h2>{nameOf(view, view.championId)} menang ronde {view.roundNumber}!</h2>
-              <p>Dapat 1 poin</p>
-              {leaderboard}
-            </div>
-          )}
+      {view.phase === 'champion' && (
+        <div className="champion" role="status">
+          <Icon name="trophy" />
+          <h2>{playerName(view, view.championId)} menang ronde {view.roundNumber}!</h2>
+          <p>Dapat 1 poin</p>
+          {leaderboard}
         </div>
-      </section>
+      )}
 
-      <section
-        className={`dock ${isYourTurn ? 'dock-turn' : ''}`}
-        aria-label="Kartu dan pilihan kamu"
-      >
+      <section className={`dock ${isYourTurn ? 'dock-turn' : ''}`} aria-label="Kartu dan pilihan kamu">
+        {isYourTurn && view.timer && <TurnTimer key={revision} timer={view.timer} />}
+        <div className="dock-tools">
+          <EmotePicker connection={connection} />
+          <VoiceControls voice={voice} />
+        </div>
         <YourHand you={you} view={view} revision={revision} />
         <Controls view={view} you={you} send={(message) => connection.send(message)} />
       </section>
@@ -161,9 +160,33 @@ export function Table({ code, view, revision, online, connection }: TableProps) 
   );
 }
 
-function nameOf(view: TableView, id: string | null): string {
-  if (id === view.youId) return 'Kamu';
-  return view.players.find((player) => player.id === id)?.name ?? 'Pemain yang keluar';
+function BoardCards({ view, isVisible }: { view: TableView; isVisible: boolean }) {
+  const highlighted = highlightedCards(view);
+  return (
+    <div className={isVisible ? 'board card-row' : 'visually-hidden'} role="group" aria-label="Kartu bandar">
+      {view.board.map((card) => (
+        <PlayingCard key={card} card={card} isHighlighted={highlighted.includes(card)} />
+      ))}
+    </div>
+  );
+}
+
+function eventText({ move, amount }: TableEvent): string {
+  switch (move) {
+    case 'raise':
+      return `raise ke ${formatChips(amount)}`;
+    case 'call':
+    case 'bet':
+    case 'blind':
+      return `${move} ${formatChips(amount)}`;
+    case 'allin':
+      return `all-in ${formatChips(amount)}`;
+    case 'leave':
+      return 'keluar';
+    case 'fold':
+    case 'check':
+      return move;
+  }
 }
 
 function statusText(view: TableView): string {
@@ -172,72 +195,59 @@ function statusText(view: TableView): string {
       if (view.roundRunning) return 'Ronde dijeda';
       return view.players.length < 2 ? 'Ajak minimal 1 teman' : 'Semua siap? Mulai aja';
     case 'betting':
-      return view.turnId === view.youId ? 'Giliran kamu' : `Giliran ${nameOf(view, view.turnId)}`;
+      return view.turnId === view.youId ? 'Giliran kamu' : `Giliran ${playerName(view, view.turnId)}`;
     case 'runout':
       return 'Sisa kartu dibuka';
     case 'result':
       return view.winners
-        .map(
-          ({ playerId, amount, hand }) =>
-            `${nameOf(view, playerId)} dapat ${formatChips(amount)}${hand ? ` (${hand})` : ''}`,
-        )
+        .map(({ playerId, amount, hand }) => {
+          const reason = hand ? ` dengan ${hand.label}` : '';
+          return `${playerName(view, playerId)} dapat ${formatChips(amount)}${reason}`;
+        })
         .join(', ');
     case 'champion':
       return '';
   }
 }
 
-function Board({ view }: { view: TableView }) {
-  const event = view.phase === 'betting' || view.phase === 'runout' ? view.lastEvent : null;
+function TableStatus({ view, style }: { view: TableView; style: { left: string; top: string } }) {
+  const isPlaying = view.phase === 'betting' || view.phase === 'runout';
+  const event = isPlaying ? view.lastEvent : null;
+  const text = statusText(view);
   return (
-    <div className="board">
-      <p className="pot">Pot <strong>{formatChips(view.pot)}</strong></p>
-      <div className="card-row" aria-label="Kartu bandar">
-        {BOARD_SLOTS.map((slot) => {
-          const card = view.board[slot];
-          return card ? (
-            <PlayingCard key={card} card={card} />
-          ) : (
-            <span key={slot} className="card card-slot" />
-          );
-        })}
-      </div>
-      <div className="board-text" role="status">
-        {event && (
-          <p
-            key={`${view.handNumber}:${view.street}:${event.playerId}:${event.move}:${event.amount}`}
-            className="board-event"
-          >
-            {nameOf(view, event.playerId)} {eventText(event)}
-          </p>
-        )}
-        <p className={`board-status ${view.phase === 'betting' ? 'board-status-turn' : ''}`}>
-          {statusText(view)}
+    <div className="table-status" role="status" style={style}>
+      {event && (
+        <p key={event.sequence} className="table-event">
+          {playerName(view, event.playerId)} {eventText(event)}
         </p>
-      </div>
+      )}
+      {text && <p className={view.phase === 'betting' ? 'table-turn' : 'table-message'}>{text}</p>}
     </div>
   );
 }
 
 function YourHand({ you, view, revision }: { you: PlayerView; view: TableView; revision: number }) {
   const cards = you.cards ?? [];
+  const hand = cards.length > 0 ? evaluateHand([...cards, ...view.board]) : null;
+  const isFromBoard = hand?.cards.every((card) => !cards.includes(card));
+  const highlighted = highlightedCards(view);
   return (
     <div className={`you ${you.status === 'folded' ? 'you-folded' : ''}`}>
       {cards.length > 0 && (
         <div className="card-row">
-          {cards.map((card) => <PlayingCard key={card} card={card} />)}
+          {cards.map((card) => (
+            <PlayingCard key={card} card={card} isHighlighted={highlighted.includes(card)} />
+          ))}
         </div>
       )}
       <div className="you-info">
-        <p className="you-name">{you.name}</p>
-        <p className="you-chips">{formatChips(you.chips)} chip</p>
-        {cards.length > 0 && (
-          <p className="you-hand">{evaluateHand([...cards, ...view.board]).name}</p>
-        )}
+        <p className="you-chips">{formatChips(you.chips)} <small>chip</small></p>
+        {hand && <p className="you-hand">{hand.label}</p>}
+        {isFromBoard && <p className="you-hand-source">cuma dari kartu meja</p>}
       </div>
       {view.turnId === you.id && view.timer && (
         <p className="your-turn">
-          Giliran kamu <Countdown key={revision} remaining={view.timer.remaining} />
+          Giliran kamu <Countdown key={revision} remaining={view.timer.remaining} isTicking />
         </p>
       )}
     </div>

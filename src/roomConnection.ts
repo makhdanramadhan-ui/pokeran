@@ -6,7 +6,14 @@ import {
   type ServerMessage,
   type TableView,
 } from '../shared/protocol.ts';
+import type { EmoteId } from '../shared/emotes.ts';
+import { detectEvents, type GameEvent } from '../shared/gameEvents.ts';
 import { clearToken, loadName, loadToken, saveToken } from './storage.ts';
+
+export type RoomEvent =
+  | { type: 'game'; events: GameEvent[]; view: TableView }
+  | { type: 'emote'; playerId: string; emote: EmoteId }
+  | { type: 'signal'; from: string; data: string };
 
 export type RoomSnapshot =
   | { status: 'needs_name' }
@@ -23,6 +30,7 @@ export class RoomConnection {
   private readonly code: string;
   private snapshot: RoomSnapshot;
   private readonly listeners = new Set<() => void>();
+  private readonly eventListeners = new Set<(event: RoomEvent) => void>();
   private socket: WebSocket | null = null;
   private attempts = 0;
   private revision = 0;
@@ -42,6 +50,11 @@ export class RoomConnection {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   };
+
+  onEvent(listener: (event: RoomEvent) => void): () => void {
+    this.eventListeners.add(listener);
+    return () => this.eventListeners.delete(listener);
+  }
 
   resume(): void {
     document.addEventListener('visibilitychange', this.checkWhenVisible);
@@ -90,7 +103,12 @@ export class RoomConnection {
         this.attempts = 0;
         saveToken(this.code, message.token);
         break;
-      case 'table':
+      case 'emote':
+      case 'signal':
+        this.emit(message);
+        break;
+      case 'table': {
+        const previous = this.snapshot.status === 'playing' ? this.snapshot.view : null;
         this.revision += 1;
         this.update({
           status: 'playing',
@@ -98,7 +116,10 @@ export class RoomConnection {
           revision: this.revision,
           online: true,
         });
+        const events = previous ? detectEvents(previous, message.view) : [];
+        if (events.length > 0) this.emit({ type: 'game', events, view: message.view });
         break;
+      }
       case 'rejected':
         clearToken(this.code);
         this.update(
@@ -153,6 +174,10 @@ export class RoomConnection {
     this.socket.close();
     this.socket = null;
   };
+
+  private emit(event: RoomEvent): void {
+    for (const listener of this.eventListeners) listener(event);
+  }
 
   private update(snapshot: RoomSnapshot): void {
     this.snapshot = snapshot;

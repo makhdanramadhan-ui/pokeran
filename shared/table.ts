@@ -1,4 +1,4 @@
-import { evaluateHand, type Card, type HandName } from './cards.ts';
+import { evaluateHand, type Card } from './cards.ts';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 10;
@@ -6,10 +6,12 @@ export const STARTING_CHIPS = 1000;
 export const BIG_BLINDS = [20, 40, 60, 100, 200, 400, 800] as const;
 export const HANDS_PER_BLIND_LEVEL = 8;
 export const MAX_MISSED_HANDS = 5;
+export const MAX_TIMEOUTS = 2;
 
 export type Phase = 'lobby' | 'betting' | 'runout' | 'result' | 'champion';
 export type Street = 'preflop' | 'flop' | 'turn' | 'river';
 export type Status = 'idle' | 'active' | 'folded' | 'allin';
+export type VoiceState = 'off' | 'muted' | 'live';
 export type Move = 'blind' | 'check' | 'call' | 'bet' | 'raise' | 'allin' | 'fold' | 'leave';
 
 export interface Player {
@@ -21,6 +23,9 @@ export interface Player {
   points: number;
   inRound: boolean;
   missedHands: number;
+  timeouts: number;
+  voice: VoiceState;
+  wentAllIn: boolean;
   disconnectedAt: number | null;
   away: boolean;
   left: boolean;
@@ -33,6 +38,7 @@ export interface Player {
 }
 
 export interface TableEvent {
+  sequence: number;
   playerId: string;
   move: Move;
   amount: number;
@@ -41,7 +47,7 @@ export interface TableEvent {
 export interface Winner {
   playerId: string;
   amount: number;
-  hand: HandName | null;
+  hand: { label: string; cards: Card[] } | null;
 }
 
 export interface Table {
@@ -54,6 +60,7 @@ export interface Table {
   bigBlind: number;
   championId: string | null;
   lastEvent: TableEvent | null;
+  eventCount: number;
   buttonSeat: number;
   players: Player[];
   deck: Card[];
@@ -94,6 +101,7 @@ export function createTable(): Table {
     bigBlind: BIG_BLINDS[0],
     championId: null,
     lastEvent: null,
+    eventCount: 0,
     buttonSeat: -1,
     players: [],
     deck: [],
@@ -142,6 +150,9 @@ export function addPlayer(
     points: 0,
     inRound: false,
     missedHands: 0,
+    timeouts: 0,
+    voice: 'off',
+    wentAllIn: false,
     disconnectedAt: null,
     away: false,
     left: false,
@@ -189,6 +200,7 @@ function clearHand(table: Table): void {
     player.committed = 0;
     player.actedAt = null;
     player.lastMove = null;
+    player.wentAllIn = false;
   }
 }
 
@@ -327,7 +339,8 @@ export function act(table: Table, player: Player, action: Action): boolean {
 export function actOnTimeout(table: Table): void {
   const player = table.players.find((other) => other.id === table.turnId);
   if (!player) return;
-  player.away = true;
+  player.timeouts += 1;
+  if (player.timeouts >= MAX_TIMEOUTS) player.away = true;
   if (!act(table, player, { kind: 'check' })) act(table, player, { kind: 'fold' });
 }
 
@@ -338,7 +351,14 @@ export function dealRunout(table: Table): void {
 
 function recordMove(table: Table, player: Player, move: Move): void {
   player.lastMove = move;
-  table.lastEvent = { playerId: player.id, move, amount: player.bet };
+  if (move === 'allin') player.wentAllIn = true;
+  table.eventCount += 1;
+  table.lastEvent = {
+    sequence: table.eventCount,
+    playerId: player.id,
+    move,
+    amount: player.bet,
+  };
 }
 
 function drawCards(table: Table, amount: number): Card[] {
@@ -465,11 +485,14 @@ function settle(table: Table, showdown: boolean): void {
   }
 
   for (const [player, amount] of winnings) player.chips += amount;
-  table.winners = [...winnings].map(([player, amount]) => ({
-    playerId: player.id,
-    amount,
-    hand: hands.get(player)?.name ?? null,
-  }));
+  table.winners = [...winnings].map(([player, amount]) => {
+    const hand = hands.get(player);
+    return {
+      playerId: player.id,
+      amount,
+      hand: hand ? { label: hand.label, cards: hand.cards } : null,
+    };
+  });
   table.phase = 'result';
   table.turnId = null;
   table.showdown = showdown;

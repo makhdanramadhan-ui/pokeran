@@ -121,7 +121,7 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
       )}
       <div className="actions">
         <button className="button button-fold" onClick={() => act({ kind: 'fold' })}>Fold</button>
-        <button className="button" onClick={() => act({ kind: toCall === 0 ? 'check' : 'call' })}>
+        <button className="button button-call" onClick={() => act({ kind: toCall === 0 ? 'check' : 'call' })}>
           {toCall === 0 ? 'Check' : `${callIsAllIn ? 'All-in' : 'Call'} ${formatChips(toCall)}`}
         </button>
         {raise && (

@@ -22,6 +22,8 @@ export type HandName = (typeof HAND_NAMES)[number];
 
 export interface HandRank {
   name: HandName;
+  label: string;
+  cards: Card[];
   score: number;
 }
 
@@ -30,7 +32,9 @@ const SCORE_BASE = 15;
 
 export const rankOf = (card: Card) => card[0] as Rank;
 export const suitOf = (card: Card) => card[1] as Suit;
+export const rankText = (rank: Rank) => (rank === 'T' ? '10' : rank);
 const valueOf = (card: Card) => RANKS.indexOf(rankOf(card)) + 2;
+const valueText = (value: number) => rankText(RANKS[value - 2] as Rank);
 
 function randomBelow(limit: number): number {
   const ceiling = Math.floor(2 ** 32 / limit) * limit;
@@ -51,54 +55,86 @@ export function shuffledDeck(): Card[] {
   return deck;
 }
 
-function straightHigh(values: number[]): number {
-  const present = new Set(values);
-  if (present.has(ACE)) present.add(1);
+function findStraight(cards: Card[]): { high: number; cards: Card[] } | null {
+  const byValue = new Map(cards.map((card) => [valueOf(card), card]));
+  const ace = byValue.get(ACE);
+  if (ace) byValue.set(1, ace);
   for (let high = ACE; high >= 5; high--) {
-    if ([0, 1, 2, 3, 4].every((offset) => present.has(high - offset))) return high;
+    const run = [0, 1, 2, 3, 4].flatMap((offset) => byValue.get(high - offset) ?? []);
+    if (run.length === 5) return { high, cards: run };
   }
-  return 0;
+  return null;
 }
 
-function rank(category: number, tiebreakers: number[]): HandRank {
-  const padded = [...tiebreakers, 0, 0, 0, 0, 0].slice(0, 5);
-  return {
-    name: HAND_NAMES[category] as HandName,
-    score: padded.reduce((score, value) => score * SCORE_BASE + value, category),
-  };
+function scoreOf(category: number, tiebreakers: number[]): number {
+  return [...tiebreakers, 0, 0, 0, 0, 0]
+    .slice(0, 5)
+    .reduce((score, value) => score * SCORE_BASE + value, category);
 }
 
 export function evaluateHand(cards: Card[]): HandRank {
-  const values = cards.map(valueOf).sort((a, b) => b - a);
+  const sorted = cards.toSorted((a, b) => valueOf(b) - valueOf(a));
   const flushSuit = SUITS.find((suit) => cards.filter((card) => suitOf(card) === suit).length >= 5);
-  const flushValues = cards
-    .filter((card) => suitOf(card) === flushSuit)
-    .map(valueOf)
-    .sort((a, b) => b - a);
+  const flushCards = sorted.filter((card) => suitOf(card) === flushSuit);
 
-  const straightFlush = straightHigh(flushValues);
-  if (straightFlush === ACE) return rank(9, [ACE]);
-  if (straightFlush) return rank(8, [straightFlush]);
+  const rank = (category: number, tiebreakers: number[], made: Card[], detail = ''): HandRank => {
+    const name = HAND_NAMES[category] as HandName;
+    return {
+      name,
+      label: detail ? `${name} ${detail}` : name,
+      cards: made,
+      score: scoreOf(category, tiebreakers),
+    };
+  };
 
-  const counts = new Map<number, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  const groups = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  const straightFlush = findStraight(flushCards);
+  if (straightFlush?.high === ACE) return rank(9, [ACE], straightFlush.cards);
+  if (straightFlush) {
+    const { high, cards: run } = straightFlush;
+    return rank(8, [high], run, `sampai ${valueText(high)}`);
+  }
+
+  const byValue = new Map<number, Card[]>();
+  for (const card of sorted) {
+    byValue.set(valueOf(card), [...(byValue.get(valueOf(card)) ?? []), card]);
+  }
+  const groups = [...byValue].sort(
+    ([valueA, a], [valueB, b]) => b.length - a.length || valueB - valueA,
+  );
   const [first, second] = groups;
   if (!first) throw new Error('Cannot evaluate an empty hand');
+  const [firstValue, firstCards] = first;
+  const [secondValue, secondCards] = second ?? [0, []];
 
   const kickers = (amount: number, ...used: number[]) =>
-    values.filter((value) => !used.includes(value)).slice(0, amount);
+    sorted.map(valueOf).filter((value) => !used.includes(value)).slice(0, amount);
 
-  if (first[1] === 4) return rank(7, [first[0], ...kickers(1, first[0])]);
-  if (first[1] === 3 && second && second[1] >= 2) return rank(6, [first[0], second[0]]);
-  if (flushSuit) return rank(5, flushValues.slice(0, 5));
-
-  const straight = straightHigh(values);
-  if (straight) return rank(4, [straight]);
-  if (first[1] === 3) return rank(3, [first[0], ...kickers(2, first[0])]);
-  if (first[1] === 2 && second?.[1] === 2) {
-    return rank(2, [first[0], second[0], ...kickers(1, first[0], second[0])]);
+  if (firstCards.length === 4) {
+    return rank(7, [firstValue, ...kickers(1, firstValue)], firstCards, valueText(firstValue));
   }
-  if (first[1] === 2) return rank(1, [first[0], ...kickers(3, first[0])]);
-  return rank(0, values.slice(0, 5));
+  const bothValues = `${valueText(firstValue)} dan ${valueText(secondValue || firstValue)}`;
+  if (firstCards.length === 3 && secondCards.length >= 2) {
+    const made = [...firstCards, ...secondCards.slice(0, 2)];
+    return rank(6, [firstValue, secondValue], made, bothValues);
+  }
+  if (flushSuit) {
+    const made = flushCards.slice(0, 5);
+    const values = made.map(valueOf);
+    return rank(5, values, made, `sampai ${valueText(values[0] as number)}`);
+  }
+  const straight = findStraight(sorted);
+  if (straight) {
+    return rank(4, [straight.high], straight.cards, `sampai ${valueText(straight.high)}`);
+  }
+  if (firstCards.length === 3) {
+    return rank(3, [firstValue, ...kickers(2, firstValue)], firstCards, valueText(firstValue));
+  }
+  if (firstCards.length === 2 && secondCards.length === 2) {
+    const tiebreakers = [firstValue, secondValue, ...kickers(1, firstValue, secondValue)];
+    return rank(2, tiebreakers, [...firstCards, ...secondCards], bothValues);
+  }
+  if (firstCards.length === 2) {
+    return rank(1, [firstValue, ...kickers(3, firstValue)], firstCards, valueText(firstValue));
+  }
+  return rank(0, kickers(5), firstCards, valueText(firstValue));
 }

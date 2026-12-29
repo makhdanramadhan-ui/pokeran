@@ -1,4 +1,4 @@
-# Pokeran
+# Pokeran Yuk!
 
 Main di https://pokeran.lynx-akhdan.workers.dev
 
@@ -16,10 +16,17 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 - Blind mulai 10/20 dan naik tiap 8 kali bagi kartu supaya ronde ada ujungnya.
 - Pemain yang tidak aktif selama 5 kali bagi kartu berturut-turut dianggap gugur.
 - Meja yang buka tampil di halaman depan beserta jumlah dan nama pemainnya. Hilangkan centang "Tampilkan di daftar meja" waktu membuat meja kalau mau privat.
-- Waktu berpikir 30 detik. Lewat dari itu otomatis check atau fold, lalu pemain istirahat sampai menekan "Main lagi".
+- Waktu berpikir 10 detik. Lewat dari itu otomatis check atau fold. Dua kali berturut-turut, pemain dianggap istirahat sampai menekan "Main lagi".
 - Kalau koneksi putus, kursi dan chip tetap tersimpan di browser yang sama.
 - Kursi pemain yang terputus bisa diambil pemain baru kalau meja penuh.
 - Meja dihapus setelah kosong sekitar 6 jam.
+
+## Fitur
+
+- Meja kasino 3D dengan bandar dan karakter pemain (three.js).
+- Voice chat antar pemain lewat WebRTC. Suara tidak melewati server game.
+- Emote untuk mengejek lawan, musik santai, dan efek suara tiap aksi.
+- Tutorial untuk pengunjung baru, bisa dilewati dan dibuka lagi dari tombol tanda tanya.
 
 ## Struktur
 
@@ -56,3 +63,23 @@ npm test
 npx wrangler login
 npm run deploy
 ```
+
+Voice chat memakai STUN. Di sebagian jaringan seluler, sambungan langsung antar pemain diblokir dan butuh relay TURN. Buat TURN key di dashboard Cloudflare (Realtime), lalu simpan sebagai secret:
+
+```sh
+npx wrangler secret put TURN_KEY_ID
+npx wrangler secret put TURN_KEY_API_TOKEN
+```
+
+## Kredit aset
+
+| Aset | Pembuat | Lisensi |
+| --- | --- | --- |
+| Karakter dan mesin kasino (Mini Characters, Mini Arcade), suara kartu dan chip (Casino Audio) | [Kenney](https://kenney.nl) | CC0 |
+| Musik "Chill (Loopable)" dan "Jazz improvisation looped" | [Alex McCulloch / Pro Sensory](https://opengameart.org/users/pro-sensory) | CC0 |
+| Musik "Coffee House Bump" | [oatcog](https://opengameart.org/content/coffee-house-bump) | CC0 |
+| Sorakan "Cheers" | [AuraVoice](https://opengameart.org/content/cheers-0) | CC0 |
+| Tawa "Maniacal Laughter Pack 1" | [Nocturnal_Vanguard](https://opengameart.org/content/maniacal-laughter-pack-1) | CC0 |
+| "OoOoOoOoOoOoOo" | [OpenGameArt](https://opengameart.org/content/oooooooooooooo) | CC0 |
+| Free Crowd Cheering Sounds, dipotong dan dicampur | [Gregor Quendel](https://gregorquendel.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Teriakan "All in!", disintesis dengan [Piper](https://github.com/OHF-Voice/piper1-gpl) dari suara LibriTTS-R | [LibriTTS-R](http://www.openslr.org/141/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

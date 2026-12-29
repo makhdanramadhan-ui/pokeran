@@ -6,7 +6,8 @@ import { loadName, saveName } from '../storage.ts';
 import { InstallButton } from './InstallButton.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { RoomList } from './RoomList.tsx';
-import { RulesDialog } from './RulesDialog.tsx';
+import { SoundSettings } from './SoundSettings.tsx';
+import { TutorialButton } from './Tutorial.tsx';
 
 const FAN: Card[] = ['Ts', 'Jh', 'Qc', 'Kd', 'As'];
 
@@ -49,12 +50,12 @@ export function Home() {
 
   return (
     <main className="home">
-      <div className="home-help"><RulesDialog /></div>
+      <div className="home-tools"><SoundSettings /><TutorialButton /></div>
       <div className="home-main">
         <div className="fan" aria-hidden="true">
           {FAN.map((card) => <PlayingCard key={card} card={card} />)}
         </div>
-        <h1>Pokeran</h1>
+        <h1>Pokeran Yuk!</h1>
         <p className="home-intro">
           Texas Hold'em bareng teman, 2 sampai 10 orang. Tanpa login, chipnya gratis.
         </p>

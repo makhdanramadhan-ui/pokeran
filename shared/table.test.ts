@@ -197,13 +197,28 @@ test('leaving mid-hand folds, keeps the bet in the pot and frees the seat later'
   assert.equal(table.players.length, 2);
 });
 
-test('a timeout checks or folds and sits the player out of the next hand', () => {
-  const table = tableWith(1000, 1000, 1000);
+test('a timeout checks or folds, and the second one marks the player away', () => {
+  const table = tableWith(1000, 1000);
   startNextHand(table, shuffledDeck());
   const slow = onTurn(table);
   actOnTimeout(table);
   assert.equal(slow.status, 'folded');
+  assert.ok(isReady(slow));
+  startNextHand(table, shuffledDeck());
+  while (onTurn(table) !== slow) act(table, onTurn(table), { kind: 'call' });
+  actOnTimeout(table);
   assert.equal(isReady(slow), false);
+});
+
+test('labels name the ranks and list the cards that make the hand', () => {
+  const boardPair = hand('8s Js 2d 5s Kd 5h 3c');
+  assert.equal(boardPair.label, 'One Pair 5');
+  assert.deepEqual(boardPair.cards, ['5s', '5h']);
+  assert.equal(hand('Ts Td 5c 5h As 2d 3c').label, 'Two Pair 10 dan 5');
+  assert.equal(hand('Ks Qd 9c 7h 5s 3d 2c').label, 'High Card K');
+  assert.equal(hand('As 2d 3h 4c 5s Kd Qh').label, 'Straight sampai 5');
+  assert.deepEqual(hand('As Ad Ah Ks Kd 3h 2c').cards, ['As', 'Ad', 'Ah', 'Ks', 'Kd']);
+  assert.equal(hand('9h 8h 7h 6h 5h Ad Ac').cards.length, 5);
 });
 
 test('blinds larger than both stacks still resolve', () => {

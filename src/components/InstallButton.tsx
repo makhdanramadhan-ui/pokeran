@@ -22,7 +22,7 @@ export function InstallButton() {
     );
   }
   return (
-    <DialogButton className="button" label={LABEL} title="Pasang Pokeran" trigger={content}>
+    <DialogButton className="button" label={LABEL} title="Pasang Pokeran Yuk!" trigger={content}>
       <h3>iPhone atau iPad</h3>
       <p>Buka lewat Safari, ketuk tombol Bagikan, lalu pilih "Tambah ke Layar Utama".</p>
       <h3>Android</h3>

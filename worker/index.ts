@@ -12,6 +12,29 @@ function randomCode(): string {
   return Array.from(bytes, (byte) => ROOM_CODE_ALPHABET[byte % ROOM_CODE_ALPHABET.length]).join('');
 }
 
+const STUN_SERVERS = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+const TURN_TTL_SECONDS = 4 * 60 * 60;
+
+async function iceServers(env: Env): Promise<unknown[]> {
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return STUN_SERVERS;
+  const response = await fetch(
+    `https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ ttl: TURN_TTL_SECONDS }),
+    },
+  );
+  if (!response.ok) {
+    console.error('TURN credentials were refused', response.status);
+    return STUN_SERVERS;
+  }
+  return (await response.json<{ iceServers: unknown[] }>()).iceServers;
+}
+
 async function createRoom(request: Request, env: Env): Promise<Response> {
   const body = await request.json<{ listed?: unknown } | null>().catch(() => null);
   const listed = body?.listed === true;
@@ -31,6 +54,10 @@ export default {
       if (request.method === 'POST') return createRoom(request, env);
       const rooms = await env.LOBBY.getByName(LOBBY_NAME).list();
       return Response.json(rooms, { headers: { 'Cache-Control': 'no-store' } });
+    }
+
+    if (pathname === '/api/ice') {
+      return Response.json(await iceServers(env), { headers: { 'Cache-Control': 'no-store' } });
     }
 
     const code = SOCKET_PATH.exec(pathname)?.[1];

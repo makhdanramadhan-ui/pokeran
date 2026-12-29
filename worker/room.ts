@@ -29,6 +29,8 @@ import {
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   LOBBY: DurableObjectNamespace<Lobby>;
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
 }
 
 export const LOBBY_NAME = 'main';
@@ -46,19 +48,20 @@ interface RoomState {
   timer: Timer | null;
 }
 
-const TURN_MS = 30_000;
-const DISCONNECTED_TURN_MS = 15_000;
-const AWAY_TURN_MS = 3_000;
+const TURN_MS = 10_000;
+const AWAY_TURN_MS = 2_000;
 const RUNOUT_MS = 1_600;
-const RESULT_MS = 7_000;
+const RESULT_MS = 8_000;
 const CHAMPION_MS = 10_000;
 const IDLE_ROOM_MS = 6 * 60 * 60 * 1000;
-const MAX_MESSAGE_LENGTH = 512;
-const STORAGE_KEY = 'room:v2';
+const EMOTE_COOLDOWN_MS = 1_500;
+const MAX_MESSAGE_LENGTH = 16_384;
+const STORAGE_KEY = 'room:v3';
 
 export class Room extends DurableObject<Env> {
   private state: RoomState | null = null;
   private publishedSummary: string | undefined;
+  private readonly lastEmoteAt = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -66,7 +69,9 @@ export class Room extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get<RoomState>(STORAGE_KEY)) ?? null;
       for (const player of this.state?.table.players ?? []) {
-        if (this.socketsOf(player).length === 0) player.disconnectedAt ??= Date.now();
+        if (this.socketsOf(player).length > 0) continue;
+        player.disconnectedAt ??= Date.now();
+        player.voice = 'off';
       }
     });
   }
@@ -107,6 +112,10 @@ export class Room extends DurableObject<Env> {
     } else {
       const player = this.playerOf(this.state.table, socket);
       if (!player) return;
+      if (message.type === 'emote' || message.type === 'signal') {
+        this.relay(this.state.table, player, message);
+        return;
+      }
       this.handle(this.state.table, player, message);
     }
     await this.commit(this.state);
@@ -154,6 +163,8 @@ export class Room extends DurableObject<Env> {
       }
       returning.disconnectedAt = null;
       returning.away = false;
+      returning.timeouts = 0;
+      returning.voice = 'off';
       this.attach(socket, returning);
       return true;
     }
@@ -176,17 +187,24 @@ export class Room extends DurableObject<Env> {
   private handle(
     table: Table,
     player: Player,
-    message: Exclude<ClientMessage, { type: 'join' }>,
+    message: Exclude<ClientMessage, { type: 'join' | 'emote' | 'signal' }>,
   ): void {
     switch (message.type) {
       case 'start':
         if (table.phase === 'lobby') startNextHand(table, shuffledDeck());
         break;
       case 'act':
-        if (act(table, player, message.action)) player.away = false;
+        if (act(table, player, message.action)) {
+          player.away = false;
+          player.timeouts = 0;
+        }
         break;
       case 'back':
         player.away = false;
+        player.timeouts = 0;
+        break;
+      case 'voice':
+        player.voice = message.state;
         break;
       case 'leave':
         removePlayer(table, player);
@@ -198,11 +216,34 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  private relay(
+    table: Table,
+    player: Player,
+    message: Extract<ClientMessage, { type: 'emote' | 'signal' }>,
+  ): void {
+    if (message.type === 'signal') {
+      const recipient = table.players.find((other) => other.id === message.to);
+      if (!recipient) return;
+      for (const socket of this.socketsOf(recipient)) {
+        this.send(socket, { type: 'signal', from: player.id, data: message.data });
+      }
+      return;
+    }
+    const now = Date.now();
+    if (now - (this.lastEmoteAt.get(player.id) ?? 0) < EMOTE_COOLDOWN_MS) return;
+    this.lastEmoteAt.set(player.id, now);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (!this.playerOf(table, socket)) continue;
+      this.send(socket, { type: 'emote', playerId: player.id, emote: message.emote });
+    }
+  }
+
   private async disconnect(socket: WebSocket): Promise<void> {
     if (!this.state) return;
     const player = this.playerOf(this.state.table, socket);
     if (!player || this.socketsOf(player).some((other) => other !== socket)) return;
     player.disconnectedAt = Date.now();
+    player.voice = 'off';
     await this.commit(this.state);
   }
 
@@ -249,7 +290,7 @@ export class Room extends DurableObject<Env> {
     if (table.phase === 'champion') return CHAMPION_MS;
     const player = table.players.find((other) => other.id === table.turnId);
     if (player?.away) return AWAY_TURN_MS;
-    return player?.disconnectedAt === null ? TURN_MS : DISCONNECTED_TURN_MS;
+    return TURN_MS;
   }
 
   private nextTimer({ table, timer }: RoomState): Timer | null {

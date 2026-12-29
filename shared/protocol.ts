@@ -1,4 +1,5 @@
 import type { Card } from './cards.ts';
+import { isEmoteId, type EmoteId } from './emotes.ts';
 import {
   isContender,
   optionsFor,
@@ -12,6 +13,7 @@ import {
   type Street,
   type Table,
   type TableEvent,
+  type VoiceState,
   type Winner,
 } from './table.ts';
 
@@ -27,7 +29,10 @@ export type ClientMessage =
   | { type: 'start' }
   | { type: 'act'; action: Action }
   | { type: 'back' }
-  | { type: 'leave' };
+  | { type: 'leave' }
+  | { type: 'emote'; emote: EmoteId }
+  | { type: 'voice'; state: VoiceState }
+  | { type: 'signal'; to: string; data: string };
 
 export interface RoomSummary {
   code: string;
@@ -41,7 +46,9 @@ export type RejectReason = 'not_found' | 'full' | 'session_expired';
 export type ServerMessage =
   | { type: 'joined'; token: string }
   | { type: 'rejected'; reason: RejectReason }
-  | { type: 'table'; view: TableView };
+  | { type: 'table'; view: TableView }
+  | { type: 'emote'; playerId: string; emote: EmoteId }
+  | { type: 'signal'; from: string; data: string };
 
 export interface PlayerView {
   id: string;
@@ -52,6 +59,8 @@ export interface PlayerView {
   inRound: boolean;
   connected: boolean;
   away: boolean;
+  voice: VoiceState;
+  wentAllIn: boolean;
   status: Status;
   cards: Card[] | null;
   bet: number;
@@ -101,6 +110,8 @@ export function viewFor(table: Table, you: Player, timer: TableView['timer']): T
       inRound: player.inRound,
       connected: player.disconnectedAt === null,
       away: player.away,
+      voice: player.voice,
+      wentAllIn: player.wentAllIn,
       status: player.status,
       cards: player === you || (revealAll && isContender(player)) ? player.cards : null,
       bet: player.bet,
@@ -153,6 +164,16 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const action = parseAction(value.action);
       return action && { type: 'act', action };
     }
+    case 'emote':
+      return isEmoteId(value.emote) ? { type: 'emote', emote: value.emote } : null;
+    case 'voice':
+      return value.state === 'off' || value.state === 'muted' || value.state === 'live'
+        ? { type: 'voice', state: value.state }
+        : null;
+    case 'signal':
+      return typeof value.to === 'string' && typeof value.data === 'string'
+        ? { type: 'signal', to: value.to, data: value.data }
+        : null;
     case 'start':
     case 'back':
     case 'leave':

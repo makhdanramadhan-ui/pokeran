@@ -5,12 +5,15 @@ import {
   CLOSE_REPLACED,
   parseClientMessage,
   type ClientMessage,
+  type RejectedPasskey,
   type RejectReason,
   type RoomSummary,
   type ServerMessage,
   type TimerView,
 } from '../shared/protocol.ts';
-import type { SeatedPlayer } from '../shared/seating.ts';
+import type { Difficulty } from '../shared/difficulty.ts';
+import { isConnected, isPresent, type SeatedPlayer } from '../shared/seating.ts';
+import type { EmoteId } from '../shared/emotes.ts';
 import { GAMES, type GameId } from '../shared/games.ts';
 import { bindGame, createGameTable, type GameTable } from './games.ts';
 
@@ -29,21 +32,51 @@ interface Timer {
   total: number;
 }
 
+export interface BotSetup {
+  difficulty: Difficulty;
+  count: number;
+}
+
+export interface RoomSetup {
+  game: GameId;
+  passkey: string | null;
+  bots: BotSetup | null;
+}
+
 interface RoomState {
   code: string;
   listed: boolean;
+  passkey: string | null;
   table: GameTable;
   timer: Timer | null;
 }
 
 const IDLE_ROOM_MS = 6 * 60 * 60 * 1000;
+const PASSKEY_ATTEMPTS = 5;
+const PASSKEY_LOCK_MS = 60_000;
+const BOT_NAMES = ['Ucok', 'Siti', 'Bambang', 'Dewi', 'Asep', 'Yuni', 'Gatot', 'Rini', 'Tono'];
+const BOT_TAUNTS: EmoteId[] = ['laugh', 'weak', 'scared', 'cool', 'hurry', 'luck'];
+const BIG_TAUNT_CHANCE = 0.7;
+const TAUNT_CHANCE = 0.05;
 const EMOTE_COOLDOWN_MS = 1_500;
 const MAX_MESSAGE_LENGTH = 16_384;
 const STORAGE_KEY = 'room:v3';
 
+function isBigMove(table: GameTable): boolean {
+  switch (table.game) {
+    case 'holdem':
+      return table.lastEvent?.move === 'allin';
+    case 'banting':
+      return table.lastEvent?.kind === 'bomb';
+    case 'honesty':
+      return Boolean(table.questions.at(-1)?.completedRank);
+  }
+}
+
 export class Room extends DurableObject<Env> {
   private state: RoomState | null = null;
   private publishedSummary: string | undefined;
+  private readonly wrongPasskeys = new Map<string, { count: number; lastAt: number }>();
   private readonly lastEmoteAt = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -53,16 +86,21 @@ export class Room extends DurableObject<Env> {
       this.state = (await ctx.storage.get<RoomState>(STORAGE_KEY)) ?? null;
       if (this.state) this.state.table.game ??= 'holdem';
       for (const player of this.state?.table.players ?? []) {
-        if (this.socketsOf(player).length > 0) continue;
+        if (player.bot || this.socketsOf(player).length > 0) continue;
         player.disconnectedAt ??= Date.now();
         player.voice = 'off';
       }
     });
   }
 
-  async create(code: string, listed: boolean, game: GameId): Promise<boolean> {
+  async create(code: string, { game, passkey, bots }: RoomSetup): Promise<boolean> {
     if (this.state) return false;
-    this.state = { code, listed, table: createGameTable(game), timer: null };
+    const table = createGameTable(game);
+    this.state = { code, listed: !bots, passkey, table, timer: null };
+    for (const name of BOT_NAMES.slice(0, bots?.count ?? 0)) {
+      const identity = { id: crypto.randomUUID(), token: crypto.randomUUID(), name };
+      bindGame(table).seat({ ...identity, bot: bots?.difficulty });
+    }
     await this.commit(this.state);
     return true;
   }
@@ -81,9 +119,9 @@ export class Room extends DurableObject<Env> {
     await this.publish(this.state);
   }
 
-  override async fetch(): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
     const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server);
+    this.ctx.acceptWebSocket(server, [request.headers.get('CF-Connecting-IP') ?? 'local']);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -97,7 +135,7 @@ export class Room extends DurableObject<Env> {
     }
 
     if (message.type === 'join') {
-      if (!this.join(this.state.table, socket, message)) return;
+      if (!this.join(this.state, socket, message)) return;
     } else {
       const player = this.playerOf(this.state.table, socket);
       if (!player) return;
@@ -126,23 +164,25 @@ export class Room extends DurableObject<Env> {
     const { table, timer } = this.state;
 
     if (!timer) {
-      if (table.players.every((player) => player.disconnectedAt !== null)) {
+      if (!table.players.some(isConnected)) {
         await this.publish(this.state);
         this.state = null;
         await this.ctx.storage.deleteAll();
         return;
       }
     } else if (Date.now() >= timer.endsAt) {
+      const bot = table.players.find(({ id, bot }) => bot && id === table.turnId);
       bindGame(table).expire();
+      if (bot) this.maybeTaunt(table, bot);
       this.state.timer = null;
     }
     await this.commit(this.state);
   }
 
   private join(
-    table: GameTable,
+    { table, passkey: expectedPasskey }: RoomState,
     socket: WebSocket,
-    { name, token }: Extract<ClientMessage, { type: 'join' }>,
+    { name, token, passkey }: Extract<ClientMessage, { type: 'join' }>,
   ): boolean {
     const returning = token && bindGame(table).seated().find((player) => player.token === token);
     if (returning) {
@@ -157,6 +197,11 @@ export class Room extends DurableObject<Env> {
       bindGame(table).resume(returning);
       return true;
     }
+    const refusal = expectedPasskey && this.checkPasskey(socket, passkey, expectedPasskey);
+    if (refusal) {
+      this.reject(socket, refusal);
+      return false;
+    }
     if (!name) {
       this.reject(socket, 'session_expired');
       return false;
@@ -164,7 +209,8 @@ export class Room extends DurableObject<Env> {
     if (this.playerOf(table, socket)) return false;
 
     if (table.players.length >= GAMES[table.game].capacity) this.evictLongestDisconnected(table);
-    const player = bindGame(table).seat({ id: crypto.randomUUID(),
+    const player = bindGame(table).seat({
+      id: crypto.randomUUID(),
       token: crypto.randomUUID(),
       name,
     });
@@ -173,7 +219,30 @@ export class Room extends DurableObject<Env> {
       return false;
     }
     this.attach(socket, player);
+    const isFirstVisit = table.phase === 'lobby' && table.roundNumber === 0;
+    if (isFirstVisit && table.players.some(({ bot }) => bot)) bindGame(table).start();
     return true;
+  }
+
+  private checkPasskey(
+    socket: WebSocket,
+    passkey: string | null,
+    expected: string,
+  ): RejectedPasskey | null {
+    const [address = ''] = this.ctx.getTags(socket);
+    const wrong = this.wrongPasskeys.get(address);
+    const isRecent = wrong !== undefined && Date.now() - wrong.lastAt < PASSKEY_LOCK_MS;
+    if (isRecent && wrong.count >= PASSKEY_ATTEMPTS) return 'passkey_locked';
+    if (passkey === expected) {
+      this.wrongPasskeys.delete(address);
+      return null;
+    }
+    if (passkey === null) return 'passkey_required';
+    this.wrongPasskeys.set(address, {
+      count: (isRecent ? wrong.count : 0) + 1,
+      lastAt: Date.now(),
+    });
+    return 'passkey_wrong';
   }
 
   private handle(
@@ -188,6 +257,7 @@ export class Room extends DurableObject<Env> {
       case 'act':
       case 'play':
       case 'pass':
+      case 'ask':
         if (bindGame(table).act(player, message)) {
           player.away = false;
           player.timeouts = 0;
@@ -227,10 +297,20 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     if (now - (this.lastEmoteAt.get(player.id) ?? 0) < EMOTE_COOLDOWN_MS) return;
     this.lastEmoteAt.set(player.id, now);
+    this.broadcastEmote(table, player, message.emote);
+  }
+
+  private broadcastEmote(table: GameTable, player: SeatedPlayer, emote: EmoteId): void {
     for (const socket of this.ctx.getWebSockets()) {
       if (!this.playerOf(table, socket)) continue;
-      this.send(socket, { type: 'emote', playerId: player.id, emote: message.emote });
+      this.send(socket, { type: 'emote', playerId: player.id, emote });
     }
+  }
+
+  private maybeTaunt(table: GameTable, bot: SeatedPlayer): void {
+    if (Math.random() > (isBigMove(table) ? BIG_TAUNT_CHANCE : TAUNT_CHANCE)) return;
+    const emote = BOT_TAUNTS[Math.floor(Math.random() * BOT_TAUNTS.length)];
+    if (emote) this.broadcastEmote(table, bot, emote);
   }
 
   private async disconnect(socket: WebSocket): Promise<void> {
@@ -252,7 +332,11 @@ export class Room extends DurableObject<Env> {
 
   private attach(socket: WebSocket, player: SeatedPlayer): void {
     socket.serializeAttachment(player.id);
-    this.send(socket, { type: 'joined', token: player.token });
+    this.send(socket, {
+      type: 'joined',
+      token: player.token,
+      passkey: this.state?.passkey ?? null,
+    });
   }
 
   private playerOf(table: GameTable, socket: WebSocket): SeatedPlayer | undefined {
@@ -279,6 +363,8 @@ export class Room extends DurableObject<Env> {
   }
 
   private nextTimer({ table, timer }: RoomState): Timer | null {
+    const hasBots = table.players.some(({ bot }) => bot);
+    if (hasBots && !table.players.some((player) => !player.bot && isPresent(player))) return null;
     const game = bindGame(table);
     const step = game.step();
     if (timer?.step === step) return timer;
@@ -294,7 +380,7 @@ export class Room extends DurableObject<Env> {
     this.ctx.waitUntil(this.publish(state));
   }
 
-  private async publish({ code, listed, table }: RoomState): Promise<void> {
+  private async publish({ code, listed, passkey, table }: RoomState): Promise<void> {
     if (!listed) return;
     const summary: RoomSummary = {
       code,
@@ -304,6 +390,7 @@ export class Room extends DurableObject<Env> {
         .filter((player) => player.disconnectedAt === null)
         .map((player) => player.name),
       playing: table.phase !== 'lobby',
+      isPrivate: Boolean(passkey),
       roundNumber: table.roundNumber,
     };
     const serialized = JSON.stringify(summary);

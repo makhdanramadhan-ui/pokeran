@@ -6,6 +6,9 @@ Main kartu bareng teman di browser, di HP maupun laptop. Tanpa login: pilih mode
 
 - **Texas Hold'em**: 2 sampai 10 orang, pakai chip gratis.
 - **Poker** (capsa banting): 2 sampai 4 orang, tanpa chip dan taruhan.
+- **Kartu Kejujuran**: 3 sampai 10 orang, tebak kartu lawan dan kumpulkan empat kembar.
+
+Semua mode bisa dimainkan online atau lawan AI dengan tingkat Easy, Medium, dan Hard.
 
 Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, atau penarikan. Bandarnya sengaja berbentuk iblis sebagai pengingat bahwa judi sungguhan itu haram.
 
@@ -18,7 +21,7 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 - Pemain yang baru gabung di tengah ronde ikut mulai ronde berikutnya.
 - Blind mulai 10/20 dan naik tiap 8 kali bagi kartu supaya ronde ada ujungnya.
 - Pemain yang putus atau istirahat dilewati dan kehilangan 100 chip tiap kali bagi kartu. Begitu balik, ia langsung ikut pembagian berikutnya. Kalau lawan yang tersisa cuma satu dan sedang putus, potongannya jalan tiap 10 detik.
-- Meja yang buka tampil di halaman depan beserta jumlah dan nama pemainnya. Hilangkan centang "Tampilkan di daftar meja" waktu membuat meja kalau mau privat.
+- Meja publik dan privat sama-sama tampil di daftar meja modenya. Meja privat ditandai gembok dan butuh pass key 4 karakter. Salah 5 kali berarti menunggu 1 menit.
 - Waktu berpikir 10 detik. Lewat dari itu otomatis check atau fold. Dua kali berturut-turut, pemain dianggap istirahat sampai menekan "Main lagi".
 - Kalau koneksi putus, kursi dan chip tetap tersimpan di browser yang sama.
 - Kursi pemain yang terputus bisa diambil pemain baru kalau meja penuh.
@@ -34,6 +37,24 @@ Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, 
 - Bom adalah empat angka sama, boleh ditambah satu kartu bebas. Bom membantai kartu 2, pair 2, dan tris 2: yang menaruhnya langsung kalah di ronde itu.
 - Waktu berpikir 20 detik. Lewat dari itu otomatis pass, atau mengeluarkan kartu terkecil kalau sedang memulai.
 - Pemain yang putus otomatis pass dan langsung bisa main lagi begitu kembali.
+
+## Aturan Kartu Kejujuran
+
+- 52 kartu tanpa joker. 3 sampai 5 pemain dapat 5 kartu, 6 pemain dapat 4, 7 sampai 10 pemain dapat 3.
+- Pemain yang mendapat giliran menunjuk satu lawan dan menanyakan satu kartu: angkanya harus ia pegang, lambangnya harus yang belum ia punya.
+- Server yang menjawab, jadi tidak ada yang bisa berbohong. Kalau ada, kartunya langsung pindah dan penanya boleh bertanya lagi. Kalau tidak ada, penanya mengambil 1 kartu dari tumpukan dan giliran pindah.
+- Empat kartu dengan angka sama menjadi 1 set. Setelah 13 set terkumpul, pemilik set terbanyak dapat 1 poin. Kalau seri, semuanya dapat 1 poin.
+- Pemain yang kartunya habis mengambil 1 kartu saat gilirannya, selama tumpukan masih ada.
+- Kartu milik pemain yang keluar dikembalikan ke tumpukan.
+- Waktu berpikir 20 detik. Lewat dari itu, pertanyaannya dipilih acak.
+
+## Lawan AI
+
+- AI berjalan di server dan hanya memakai kartunya sendiri serta informasi yang terlihat di meja.
+- Hold'em: AI memperkirakan peluang menang dengan simulasi. Easy sering salah hitung, Hard menghitung harga taruhan dan sesekali menggertak.
+- Poker: Easy asal keluar, Medium memilih kartu terendah yang sah, Hard merencanakan sisa kartunya.
+- Kartu Kejujuran: Easy menebak acak, Medium mengingat 5 pertanyaan terakhir, Hard mengingat semuanya.
+- Permainan dijeda selama tidak ada pemain manusia yang aktif.
 
 ## Fitur
 
@@ -97,5 +118,5 @@ npx wrangler secret put TURN_KEY_API_TOKEN
 | Tawa "Maniacal Laughter Pack 1" | [Nocturnal_Vanguard](https://opengameart.org/content/maniacal-laughter-pack-1) | CC0 |
 | "OoOoOoOoOoOoOo" | [OpenGameArt](https://opengameart.org/content/oooooooooooooo) | CC0 |
 | Free Crowd Cheering Sounds, dipotong dan dicampur | [Gregor Quendel](https://gregorquendel.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Suara bom | Dibuat sendiri dengan sintesis | CC0 |
+| Suara bom dan salah tebak | Dibuat sendiri dengan sintesis | CC0 |
 | Teriakan "All in!", disintesis dengan [Piper](https://github.com/OHF-Voice/piper1-gpl) dari suara LibriTTS-R | [LibriTTS-R](http://www.openslr.org/141/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

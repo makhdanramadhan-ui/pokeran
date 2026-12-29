@@ -1,4 +1,5 @@
-import type { BantingView, HoldemView, RoomView } from './protocol.ts';
+import type { Card, Rank } from './cards.ts';
+import type { BantingView, HoldemView, HonestyView, RoomView } from './protocol.ts';
 import type { Move } from './table.ts';
 
 const VISIBLE_DEAL_CARDS = 20;
@@ -11,7 +12,9 @@ export type GameEvent =
   | { type: 'pass'; playerId: string }
   | { type: 'bomb'; playerId: string; victimId: string | null }
   | { type: 'yourTurn' }
-  | { type: 'champion'; playerId: string }
+  | { type: 'answer'; playerId: string; targetId: string; card: Card; isCorrect: boolean }
+  | { type: 'set'; playerId: string; rank: Rank }
+  | { type: 'champion'; playerIds: string[] }
   | OutcomeEvent;
 
 export interface OutcomeEvent {
@@ -73,7 +76,7 @@ function holdemEvents(previous: HoldemView, next: HoldemView): GameEvent[] {
     events.push(...outcomeEvents(next));
   }
   if (next.phase === 'champion' && previous.phase !== 'champion' && next.championId) {
-    events.push({ type: 'champion', playerId: next.championId });
+    events.push({ type: 'champion', playerIds: [next.championId] });
   }
   if (next.turnId === next.youId && (isNewHand || previous.turnId !== next.turnId)) {
     events.push({ type: 'yourTurn' });
@@ -94,7 +97,29 @@ function bantingEvents(previous: BantingView, next: BantingView): GameEvent[] {
   }
   if (isNewRound) events.push({ type: 'deal', cards: VISIBLE_DEAL_CARDS });
   if (next.phase === 'champion' && previous.phase !== 'champion' && next.championId) {
-    events.push({ type: 'champion', playerId: next.championId });
+    events.push({ type: 'champion', playerIds: [next.championId] });
+  }
+  if (next.turnId === next.youId && (isNewRound || previous.turnId !== next.turnId)) {
+    events.push({ type: 'yourTurn' });
+  }
+  return events;
+}
+
+function honestyEvents(previous: HonestyView, next: HonestyView): GameEvent[] {
+  const events: GameEvent[] = [];
+  const isNewRound = next.roundNumber !== previous.roundNumber;
+  const question = next.lastQuestion;
+  if (question && question.sequence !== previous.lastQuestion?.sequence) {
+    const { playerId, targetId, card, isCorrect, completedRank } = question;
+    events.push({ type: 'answer', playerId, targetId, card, isCorrect });
+    if (completedRank) events.push({ type: 'set', playerId, rank: completedRank });
+  }
+  if (isNewRound) {
+    const dealt = next.players.reduce((sum, { cardCount }) => sum + cardCount, 0);
+    events.push({ type: 'deal', cards: Math.min(VISIBLE_DEAL_CARDS, dealt) });
+  }
+  if (next.phase === 'champion' && previous.phase !== 'champion') {
+    events.push({ type: 'champion', playerIds: next.championIds });
   }
   if (next.turnId === next.youId && (isNewRound || previous.turnId !== next.turnId)) {
     events.push({ type: 'yourTurn' });
@@ -105,5 +130,6 @@ function bantingEvents(previous: BantingView, next: BantingView): GameEvent[] {
 export function detectEvents(previous: RoomView, next: RoomView): GameEvent[] {
   if (previous.game === 'holdem' && next.game === 'holdem') return holdemEvents(previous, next);
   if (previous.game === 'banting' && next.game === 'banting') return bantingEvents(previous, next);
+  if (previous.game === 'honesty' && next.game === 'honesty') return honestyEvents(previous, next);
   return [];
 }

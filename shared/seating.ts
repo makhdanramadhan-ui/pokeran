@@ -1,3 +1,5 @@
+import type { Difficulty } from './difficulty.ts';
+
 export const MAX_SEATS = 10;
 
 export type VoiceState = 'off' | 'muted' | 'live';
@@ -12,9 +14,12 @@ export interface SeatedPlayer {
   voice: VoiceState;
   disconnectedAt: number | null;
   away: boolean;
+  bot: Difficulty | null;
 }
 
-export type Identity = Pick<SeatedPlayer, 'id' | 'token' | 'name'>;
+export type Identity = Pick<SeatedPlayer, 'id' | 'token' | 'name'> & { bot?: Difficulty };
+
+export const isConnected = (player: SeatedPlayer) => !player.bot && player.disconnectedAt === null;
 
 export const isPresent = (player: SeatedPlayer) => player.disconnectedAt === null && !player.away;
 
@@ -29,6 +34,7 @@ export function takeSeat(
   );
   if (seat === undefined) return null;
   return {
+    bot: null,
     ...identity,
     seat,
     points: 0,

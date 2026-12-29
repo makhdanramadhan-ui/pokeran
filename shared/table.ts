@@ -185,8 +185,10 @@ export function startNextHand(table: Table, deck: Card[]): boolean {
   if (!table.players.some((player) => isAlive(player) && isReady(player))) return false;
 
   chargeAbsentPlayers(table);
-  const survivors = table.players.filter(isAlive);
-  if (survivors.length < MIN_PLAYERS) {
+  const survivors = table.players
+    .filter(isAlive)
+    .toSorted((a, b) => b.chips - a.chips);
+  if (survivors.length < MIN_PLAYERS || survivors.every(({ bot }) => bot)) {
     finishRound(table, survivors[0]);
     return false;
   }

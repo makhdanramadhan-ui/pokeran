@@ -1,44 +1,21 @@
-import { useState } from 'react';
 import type { GameId } from '../shared/games.ts';
-import { GamePicker } from './components/GamePicker.tsx';
-import { Home } from './components/Home.tsx';
+import { AiSetup } from './components/AiSetup.tsx';
+import { GameSelect, OpponentSelect } from './components/MenuScreens.tsx';
+import { OnlineLobby } from './components/OnlineLobby.tsx';
 import { Room } from './components/Room.tsx';
-import { Tutorial } from './components/Tutorial.tsx';
-import { usePathname } from './navigation.ts';
-import { hasSeenTutorial, loadGame, saveGame } from './storage.ts';
+import { TitleScreen } from './components/TitleScreen.tsx';
+import { GAME_PATHS, usePathname } from './navigation.ts';
 
 export function App() {
-  const code = /^\/meja\/([A-Z0-9]+)\/?$/i.exec(usePathname())?.[1]?.toUpperCase();
-  return code ? <Room key={code} code={code} /> : <Lobby />;
-}
+  const path = usePathname().replace(/\/$/, '');
+  const code = /^\/meja\/([A-Z0-9]+)$/i.exec(path)?.[1]?.toUpperCase();
+  if (code) return <Room key={code} code={code} />;
+  if (path === '/main') return <GameSelect />;
 
-function Lobby() {
-  const [game, setGame] = useState(loadGame);
-  const [needsTutorial, setNeedsTutorial] = useState(false);
-
-  function choose(chosen: GameId) {
-    saveGame(chosen);
-    setNeedsTutorial(!hasSeenTutorial(chosen));
-    setGame(chosen);
+  for (const game of Object.keys(GAME_PATHS) as GameId[]) {
+    if (path === GAME_PATHS[game]) return <OpponentSelect game={game} />;
+    if (path === `${GAME_PATHS[game]}/online`) return <OnlineLobby game={game} />;
+    if (path === `${GAME_PATHS[game]}/ai`) return <AiSetup game={game} />;
   }
-
-  if (!game) {
-    return (
-      <main className="home welcome">
-        <div className="home-main">
-          <h1>Pokeran Yuk!</h1>
-          <p className="home-intro">Mau main yang mana? Nanti bisa diganti kapan aja.</p>
-          <GamePicker selected={null} onSelect={choose} />
-        </div>
-      </main>
-    );
-  }
-  if (needsTutorial) {
-    return (
-      <main className="home">
-        <Tutorial game={game} onClose={() => setNeedsTutorial(false)} />
-      </main>
-    );
-  }
-  return <Home initialGame={game} />;
+  return <TitleScreen />;
 }

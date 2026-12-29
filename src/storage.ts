@@ -1,6 +1,6 @@
-import { isGameId, type GameId } from '../shared/games.ts';
+import type { GameId } from '../shared/games.ts';
 
-const GAME_KEY = 'pokeran:game';
+const WELCOME_KEY = 'pokeran:welcome';
 const NAME_KEY = 'pokeran:name';
 const LAST_ROOM_KEY = 'pokeran:last-room';
 const tokenKey = (code: string) => `pokeran:token:${code}`;
@@ -27,9 +27,5 @@ export const hasSeenTutorial = (game: GameId) => localStorage.getItem(tutorialKe
 export const markTutorialSeen = (game: GameId) =>
   localStorage.setItem(tutorialKey(game), 'seen');
 
-export const saveGame = (game: GameId) => localStorage.setItem(GAME_KEY, game);
-
-export function loadGame(): GameId | null {
-  const game = localStorage.getItem(GAME_KEY);
-  return isGameId(game) ? game : null;
-}
+export const hasSeenWelcome = () => localStorage.getItem(WELCOME_KEY) !== null;
+export const markWelcomeSeen = () => localStorage.setItem(WELCOME_KEY, 'seen');

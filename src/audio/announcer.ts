@@ -1,3 +1,4 @@
+import { rankText } from '../../shared/cards.ts';
 import type { EmoteId } from '../../shared/emotes.ts';
 import { EMOTES } from '../../shared/emotes.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
@@ -90,6 +91,23 @@ export function announce(event: GameEvent, view: RoomView, delayMs: number): voi
       if (event.victimId) {
         speak(pick(BOMB_LINES, playerName(view, event.victimId)), { delayMs: 900, pitch: 1.3 });
       }
+      break;
+    case 'answer': {
+      const target = playerName(view, event.targetId);
+      gameAudio.play(event.isCorrect ? 'win' : 'wrong');
+      speak(event.isCorrect ? `Kena! ${target} punya!` : 'Gaada!', {
+        delayMs: 150,
+        pitch: event.isCorrect ? 1.3 : 0.8,
+      });
+      break;
+    }
+    case 'set':
+      gameAudio.play('allInWin', { delayMs });
+      gameAudio.duckMusic();
+      speak(`Jadi! ${name} kumpulin empat ${rankText(event.rank)}!`, {
+        delayMs: delayMs + 900,
+        pitch: 1.3,
+      });
       break;
     case 'yourTurn':
       gameAudio.play('turn');

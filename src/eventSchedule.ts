@@ -1,5 +1,5 @@
 import type { GameEvent } from '../shared/gameEvents.ts';
-import { BANNER_MS, SHOWDOWN_PAUSE_MS } from './timing.ts';
+import { ANSWER_MS, BANNER_MS, SHOWDOWN_PAUSE_MS } from './timing.ts';
 
 export interface ScheduledEvent {
   event: GameEvent;
@@ -11,6 +11,8 @@ function hasBanner(event: GameEvent): boolean {
     case 'move':
       return event.move === 'allin';
     case 'bomb':
+    case 'answer':
+    case 'set':
     case 'allInWin':
     case 'allInLose':
     case 'bankrupt':
@@ -21,11 +23,19 @@ function hasBanner(event: GameEvent): boolean {
 }
 
 export function scheduleEvents(events: GameEvent[]): ScheduledEvent[] {
-  const hasBomb = events.some(({ type }) => type === 'bomb');
   let outcomeDelay = SHOWDOWN_PAUSE_MS;
+  let bannerDelay = 0;
   return events.map((event) => {
-    if (event.type === 'champion' && hasBomb) return { event, delayMs: BANNER_MS };
-    if (!('playerIds' in event)) return { event, delayMs: 0 };
+    if (event.type === 'champion' || event.type === 'set') {
+      const delayMs = bannerDelay;
+      if (event.type === 'set') bannerDelay += BANNER_MS;
+      return { event, delayMs };
+    }
+    if (!('playerIds' in event)) {
+      if (event.type === 'bomb') bannerDelay += BANNER_MS;
+      if (event.type === 'answer') bannerDelay += ANSWER_MS;
+      return { event, delayMs: 0 };
+    }
     const delayMs = outcomeDelay;
     if (hasBanner(event)) outcomeDelay += BANNER_MS;
     return { event, delayMs };

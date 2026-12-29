@@ -287,7 +287,74 @@ const BANTING_STEPS: TutorialStep[] = [
   TOOLS_STEP,
 ];
 
+const HONESTY_STEPS: TutorialStep[] = [
+  {
+    title: 'Kumpulin empat kembar',
+    content: (
+      <>
+        <CardRow cards={['Js', 'Jh', 'Jd', 'Jc']} />
+        <p>
+          Main 3 sampai 10 orang pakai 52 kartu tanpa joker. Tiap kali kamu punya empat kartu
+          dengan angka yang sama, jadi <strong>1 set</strong>.
+        </p>
+        <p>
+          Set terbanyak menang ronde dan dapat <strong>1 poin</strong>, lalu ronde baru mulai lagi.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Tunjuk orang, tanya kartunya',
+    content: (
+      <>
+        <div className="tutorial-example">
+          <span>Kartu kamu</span>
+          <CardRow cards={['Jh', 'Kc', 'Ad']} highlighted={['Jh']} />
+          <span>Karena punya J hati, kamu boleh tanya</span>
+          <CardRow cards={['Js', 'Jd', 'Jc']} />
+        </div>
+        <p>
+          Yang boleh ditanya cuma <strong>angka yang kamu pegang</strong> dengan lambang yang belum
+          kamu punya. Salah pencet? Tekan Batal.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Nggak ada yang bisa bohong',
+    content: (
+      <dl className="tutorial-moves">
+        <div>
+          <dt className="badge badge-call">Ada</dt>
+          <dd>kartunya langsung pindah ke kamu, dan kamu boleh nanya lagi</dd>
+        </div>
+        <div>
+          <dt className="badge badge-fold">Gaada</dt>
+          <dd>kamu ambil 1 kartu dari tumpukan, lalu giliran pindah</dd>
+        </div>
+      </dl>
+    ),
+  },
+  {
+    title: 'Dengerin pertanyaan lawan',
+    content: (
+      <>
+        <p>
+          Semua pertanyaan kelihatan di meja. Kalau Budi nanya J sekop, berarti{' '}
+          <strong>Budi pasti pegang J</strong>. Giliran kamu, rebut J-nya!
+        </p>
+        <p>
+          Waktu mikir <strong>20 detik</strong>. Kalau habis, tebakannya dipilih acak.
+        </p>
+        <p>Kartu kamu habis padahal tumpukan masih ada? Kamu otomatis ambil 1 kartu.</p>
+      </>
+    ),
+  },
+  TOOLS_STEP,
+];
+
 export const TUTORIAL_STEPS: Record<GameId, TutorialStep[]> = {
   holdem: HOLDEM_STEPS,
   banting: BANTING_STEPS,
+  honesty: HONESTY_STEPS,
 };

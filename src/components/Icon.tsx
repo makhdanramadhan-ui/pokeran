@@ -1,4 +1,8 @@
 const PATHS = {
+  back: 'M15 5l-7 7 7 7',
+  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
+  people: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7M2.500 20c0-4 2.800-6 6.500-6s6.500 2 6.500 6M15.500 4.300a3.500 3.500 0 0 1 0 6.400M18 14.500c2.300.8 3.500 2.700 3.500 5.500',
+  robot: 'M5 9h14v10H5zM12 9V5m0 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2M9 13v1.500m6-1.500v1.500M10 19h4M2.500 13v3m19-3v3',
   share: 'M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6',
   leave: 'M10 5H5v14h5m4-10 4 3-4 3m4-3H9',
   help: 'M9.500 9.500a2.500 2.500 0 1 1 3.600 2.200c-.7.4-1.100.9-1.100 1.800m0 3v.1M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18',
@@ -15,9 +19,14 @@ const PATHS = {
   trophy: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.500c0 3 1.500 4.500 3.700 4.700M16 6h3.500c0 3-1.500 4.500-3.700 4.700M12 14v4m-4 2h8',
 } as const;
 
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+interface IconProps {
+  name: keyof typeof PATHS;
+  label?: string;
+}
+
+export function Icon({ name, label }: IconProps) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="icon" viewBox="0 0 24 24" role="img" aria-label={label} aria-hidden={!label}>
       <path d={PATHS[name]} />
     </svg>
   );

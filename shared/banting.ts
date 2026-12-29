@@ -156,17 +156,19 @@ function* selections(hand: Card[], size: number, start = 0): Generator<Card[]> {
   }
 }
 
+export const legalPlays = (hand: Card[], target: Play | null, mustInclude: Card | null): Play[] =>
+  [1, 2, 3, 4, 5]
+    .flatMap((size) => [...selections(sortHand(hand), size)])
+    .flatMap((selection) => validatePlay(selection, target, mustInclude) ?? []);
+
 export function suggestPlay(
   hand: Card[],
   target: Play | null,
   mustInclude: Card | null,
 ): Card[] | null {
-  const sorted = sortHand(hand);
-  const plays = [1, 2, 3, 4, 5]
-    .flatMap((size) => [...selections(sorted, size)])
-    .flatMap((selection) => validatePlay(selection, target, mustInclude) ?? []);
+  const plays = legalPlays(hand, target, mustInclude);
   const isSpecial = (play: Play) => Number(play.kind === 'bomb' || play.kind === 'straightFlush');
-  const lowest = sorted[0];
+  const [lowest] = sortHand(hand);
 
   if (target) {
     plays.sort(

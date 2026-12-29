@@ -22,7 +22,9 @@ import type { GameEvent } from '../../shared/gameEvents.ts';
 import type {
   BantingPlayerView,
   BantingView,
+  HonestyView,
   HoldemPlayerView,
+  HonestyPlayerView,
   HoldemView,
   RoomView,
   SeatView,
@@ -65,6 +67,9 @@ const BOARD_GAP = 0.07;
 const BOARD_Z = 0.12;
 const HAND_CARD_WIDTH = 0.42;
 const FAN_STEP = 0.07;
+const MAX_FAN_WIDTH = 0.91;
+const DECK_CARD_WIDTH = 0.7;
+const CARDS_PER_DECK_LAYER = 4;
 const FAN_DEAL_INTERVAL_MS = 32;
 const PILE_REST_MS = 700;
 const SURFACE = TABLE_HEIGHT + 0.012;
@@ -111,6 +116,7 @@ export class CasinoScene {
   private readonly lamp = new SpotLight('#ffe0ae', 135, 22, 0.72, 0.55, 1.7);
   private readonly beam = buildTurnBeam();
   private readonly boardCards: CardMesh[] = [];
+  private readonly deckCards: CardMesh[] = [];
   private readonly resizeObserver: ResizeObserver;
   private table: Group | null = null;
   private shape: TableShape = shapeFor(1);
@@ -168,10 +174,16 @@ export class CasinoScene {
     this.syncActors(players);
     if (orderBefore !== players.map(({ id }) => id).join()) this.arrange();
 
-    if (view.game === 'holdem') {
-      this.updateHoldem(view, previous?.game === 'holdem' ? previous : null);
-    } else {
-      this.updateBanting(view, previous?.game === 'banting' ? previous : null);
+    switch (view.game) {
+      case 'holdem':
+        this.updateHoldem(view, previous?.game === 'holdem' ? previous : null);
+        break;
+      case 'banting':
+        this.updateBanting(view, previous?.game === 'banting' ? previous : null);
+        break;
+      case 'honesty':
+        this.updateHonesty(view, previous?.game === 'honesty' ? previous : null);
+        break;
     }
     this.syncTurn(view, players);
   }
@@ -191,7 +203,49 @@ export class CasinoScene {
     const isNewRound = previous?.roundNumber !== view.roundNumber;
     if (isNewRound || view.phase === 'lobby') this.clearTable();
     this.syncPile(view, isNewRound);
-    clockwiseFromYou(view).forEach((player, index) => this.syncFan(player, index, view));
+    const isRevealed = view.phase === 'champion';
+    clockwiseFromYou(view).forEach((player, index) => this.syncFan(player, index, isRevealed));
+  }
+
+  private updateHonesty(view: HonestyView, previous: HonestyView | null): void {
+    if (previous?.roundNumber !== view.roundNumber || view.phase === 'lobby') this.clearTable();
+    this.syncDeck(view.phase === 'playing' ? view.deckCount : 0);
+    clockwiseFromYou(view).forEach((player, index) => this.syncFan(player, index, false));
+  }
+
+  private syncDeck(count: number): void {
+    const layers = Math.ceil(count / CARDS_PER_DECK_LAYER);
+    for (const card of this.deckCards.splice(layers)) card.removeFromParent();
+    while (this.deckCards.length < layers) {
+      const card = this.spawnCard(DECK_CARD_WIDTH);
+      card.position.copy(this.deckPosition).setY(SURFACE + this.deckCards.length * 0.016);
+      card.visible = true;
+      this.deckCards.push(card);
+    }
+  }
+
+  private get deckPosition(): Vector3 {
+    return new Vector3(0, SURFACE, BOARD_Z);
+  }
+
+  private passCard(event: Extract<GameEvent, { type: 'answer' }>): void {
+    const { playerId, targetId, isCorrect } = event;
+    const card = this.spawnCard(HAND_CARD_WIDTH * 1.9);
+    if (isCorrect) {
+      card.showFace(event.card);
+      card.quaternion.copy(BOARD_POSE);
+    }
+    card.position.copy(
+      isCorrect ? this.handCardPosition(this.angleOf(targetId), 0, 1) : this.deckPosition,
+    );
+    card.position.y += 0.35;
+    this.animator.move(card, {
+      position: this.handCardPosition(this.angleOf(playerId), 0, 1).setY(SURFACE + 0.3),
+      lift: 1,
+      duration: 900,
+      delay: 250,
+      onDone: () => card.removeFromParent(),
+    });
   }
 
   react(event: GameEvent): void {
@@ -225,8 +279,17 @@ export class CasinoScene {
         this.floorShow.start('win');
         this.shakeUntil = performance.now() + 500;
         break;
+      case 'answer':
+        this.passCard(event);
+        this.actors.get(event.playerId)?.perform(event.isCorrect ? 'cheer' : 'slump', event.isCorrect ? 4 : 1);
+        this.actors.get(event.targetId)?.perform(event.isCorrect ? 'interact-right' : 'emote-no', 2);
+        break;
+      case 'set':
+        this.celebrate(event.playerId, 9, 2_600);
+        this.floorShow.start('win');
+        break;
       case 'champion':
-        this.celebrate(event.playerId, 16, 6_000);
+        for (const id of event.playerIds) this.celebrate(id, 16, 6_000);
         break;
       case 'allInLose':
         this.floorShow.start('lose');
@@ -396,8 +459,8 @@ export class CasinoScene {
 
   private handCardPosition(angle: number, slot: number, count: number): Vector3 {
     const { x, z } = pointAt(this.shape, angle, -0.46);
-    const isFan = this.view?.game === 'banting';
-    const step = isFan ? FAN_STEP : 0.3;
+    const isFan = this.view?.game !== 'holdem';
+    const step = isFan ? Math.min(FAN_STEP, MAX_FAN_WIDTH / count) : 0.3;
     const rise = isFan ? 0.004 : 0.012;
     return new Vector3(x + (slot - (count - 1) / 2) * step, SURFACE + slot * rise, z);
   }
@@ -477,14 +540,17 @@ export class CasinoScene {
     });
   }
 
-  private syncFan(player: BantingPlayerView, index: number, view: BantingView): void {
+  private syncFan(
+    player: BantingPlayerView | HonestyPlayerView,
+    index: number,
+    isShown: boolean,
+  ): void {
     const actor = this.actors.get(player.id);
     if (!actor) return;
     const angle = this.angleOf(player.id);
     const isDealing = actor.cards.length === 0;
-    const isRevealed =
-      view.phase !== 'champion' || !player.cards || actor.cards.every(({ face }) => face);
-    if (!isDealing && actor.cards.length === player.cardCount && isRevealed) return;
+    const isFlipped = !isShown || !player.cards || actor.cards.every(({ face }) => face);
+    if (!isDealing && actor.cards.length === player.cardCount && isFlipped) return;
 
     actor.cards
       .splice(player.cardCount)
@@ -492,14 +558,14 @@ export class CasinoScene {
     while (actor.cards.length < player.cardCount) actor.cards.push(this.spawnCard(HAND_CARD_WIDTH));
 
     actor.cards.forEach((card, slot) => {
-      const face = view.phase === 'champion' ? player.cards?.[slot] : undefined;
+      const face = isShown ? player.cards?.[slot] : undefined;
       if (face) card.showFace(face);
       this.animator.move(card, {
         position: this.handCardPosition(angle, slot, player.cardCount),
         ...(face && { rotation: FACE_UP }),
         lift: isDealing || face ? 0.4 : 0,
         duration: 320,
-        delay: isDealing ? (slot * view.players.length + index) * FAN_DEAL_INTERVAL_MS : 0,
+        delay: isDealing ? (slot * this.actors.size + index) * FAN_DEAL_INTERVAL_MS : 0,
       });
     });
   }

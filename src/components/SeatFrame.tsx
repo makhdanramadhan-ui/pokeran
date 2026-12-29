@@ -15,6 +15,7 @@ interface SeatFrameProps {
   detail: ReactNode;
   badge: ReactNode;
   marker?: ReactNode;
+  onSelect?: () => void;
   children?: ReactNode;
 }
 
@@ -29,6 +30,7 @@ export function SeatFrame({
   detail,
   badge,
   marker,
+  onSelect,
   children,
 }: SeatFrameProps) {
   const isTurn = player.id === view.turnId;
@@ -37,6 +39,7 @@ export function SeatFrame({
     isTurn && 'seat-turn',
     isWinner && 'seat-winner',
     isSpeaking && 'seat-speaking',
+    onSelect && 'seat-selectable',
     (isDimmed || !player.connected) && 'seat-dimmed',
   ];
 
@@ -58,6 +61,14 @@ export function SeatFrame({
         </p>
       ) : (
         badge
+      )}
+      {onSelect && (
+        <button
+          type="button"
+          className="seat-select"
+          aria-label={`Tanya ${player.name}`}
+          onClick={onSelect}
+        />
       )}
     </li>
   );

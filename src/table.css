@@ -31,6 +31,20 @@
   font-weight: 500;
 }
 
+.room-passkey {
+  margin-left: 0.5rem;
+  color: var(--gold);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.room-passkey .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-right: 0.2rem;
+  vertical-align: -0.12em;
+}
+
 .room-title p {
   color: var(--text-soft);
   font-size: 0.8rem;
@@ -151,6 +165,18 @@
   font-size: 0.84rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
+}
+
+.seat-select {
+  position: absolute;
+  inset: -2.2rem -0.4rem -0.3rem;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.seat-selectable .seat-tag {
+  border-color: var(--gold);
 }
 
 .seat-turn {
@@ -425,6 +451,21 @@
   font-size: clamp(2.6rem, 12vw, 4.2rem);
 }
 
+.room-honesty .banner-win,
+.room-honesty .banner-lose {
+  padding-block: 0.1rem 0.4rem;
+}
+
+.room-honesty .banner-win strong,
+.room-honesty .banner-lose strong {
+  font-size: 2.1rem;
+}
+
+.room-honesty .banner-win span,
+.room-honesty .banner-lose span {
+  font-size: 1.05rem;
+}
+
 .banner-allin {
   background: linear-gradient(90deg, transparent, rgb(122 34 201 / 0.92) 18% 82%, transparent);
 }
@@ -482,12 +523,7 @@
   background: rgb(50 16 27 / 0.95);
   text-align: center;
   transform: translate(-50%, -50%);
-  animation: crown 600ms var(--ease-out);
-}
-
-.champion-after-bomb {
-  animation-delay: 2400ms;
-  animation-fill-mode: backwards;
+  animation: crown 600ms var(--ease-out) backwards;
 }
 
 .champion > .icon {
@@ -863,6 +899,42 @@
   outline: 2px solid var(--gold);
 }
 
+.ask-row {
+  --card-width: 2.5rem;
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.5rem 0.2rem 0.3rem;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.ask-row li {
+  flex: none;
+}
+
+.ask-card {
+  display: block;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+
+.ask-card .card {
+  display: block;
+}
+
+.ask-card[aria-pressed='true'] {
+  transform: translateY(-0.3rem);
+}
+
+.ask-card[aria-pressed='true'] .card {
+  background: #fff0b8;
+  outline: 3px solid var(--gold);
+}
+
 .hand-panel {
   display: grid;
   gap: 0.6rem;
@@ -907,6 +979,10 @@
 
   .dock {
     min-height: calc(13.2rem + env(safe-area-inset-bottom));
+  }
+
+  .room-honesty .dock:not(.dock-compact) {
+    min-height: calc(18.4rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -971,6 +1047,10 @@
 
   .room-banting .dock {
     grid-template-columns: minmax(0, 1fr) 21rem;
+  }
+
+  .room-honesty .dock {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
   }
 
   .hand {
@@ -1071,6 +1151,15 @@
 
   .hand {
     --card-width: 2.7rem;
+  }
+
+  .room-honesty .dock:not(.dock-compact) {
+    min-height: calc(14.6rem + env(safe-area-inset-bottom));
+  }
+
+  .ask-row {
+    --card-width: 2rem;
+    padding-block: 0.3rem 0.1rem;
   }
 
   .hand-panel {
@@ -1187,11 +1276,13 @@
     width: calc(100vw - var(--panel-width) - 1.6rem - env(safe-area-inset-left));
   }
 
-  .room-banting {
+  .room-banting,
+  .room-honesty {
     --panel-width: calc(17rem + env(safe-area-inset-right));
   }
 
-  .room-banting .dock {
+  .room-banting .dock,
+  .room-honesty .dock {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1200,6 +1291,24 @@
     --columns: min(7, var(--count));
     row-gap: 0.55rem;
     padding-top: 0.6rem;
+  }
+
+  .room-honesty .hand {
+    --card-width: 2.3rem;
+    row-gap: 0.3rem;
+    padding-top: 0.2rem;
+  }
+
+  .room-honesty .dock:not(.dock-compact) {
+    min-height: 0;
+  }
+
+  .ask-row {
+    --card-width: 2rem;
+    flex-wrap: wrap;
+    max-height: 7.4rem;
+    padding-top: 0.35rem;
+    overflow: hidden auto;
   }
 
   .hand-hint {

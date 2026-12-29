@@ -1,9 +1,11 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { RoomView } from '../../shared/protocol.ts';
-import { navigate } from '../navigation.ts';
-import { playerName } from '../players.ts';
+import { DIFFICULTIES } from '../../shared/difficulty.ts';
+import { GAME_PATHS, navigate } from '../navigation.ts';
+import { aiDifficulty, championIds, playerNames } from '../players.ts';
 import type { RoomConnection } from '../roomConnection.ts';
 import type { SceneLayout } from '../scene/CasinoScene.ts';
+import { ANSWER_MS, BANNER_MS } from '../timing.ts';
 import { VoiceChat } from '../voiceChat.ts';
 import { CasinoStage } from './CasinoStage.tsx';
 import { DialogButton } from './DialogButton.tsx';
@@ -20,6 +22,7 @@ export interface RoomProps<View extends RoomView> {
   view: View;
   revision: number;
   online: boolean;
+  passkey: string | null;
   connection: RoomConnection;
 }
 
@@ -30,11 +33,23 @@ interface RoomShellProps extends RoomProps<RoomView> {
   children: (layout: SceneLayout, is3D: boolean, speaking: ReadonlySet<string>) => ReactNode;
 }
 
+function championDelay(view: RoomView): number {
+  switch (view.game) {
+    case 'holdem':
+      return 0;
+    case 'banting':
+      return view.lastEvent?.kind === 'bomb' ? BANNER_MS : 0;
+    case 'honesty':
+      return ANSWER_MS + BANNER_MS;
+  }
+}
+
 export function RoomShell({
   code,
   view,
   revision,
   online,
+  passkey,
   connection,
   subtitle,
   leaveWarning,
@@ -44,8 +59,9 @@ export function RoomShell({
   const [copied, setCopied] = useState(false);
   const [voice] = useState(() => new VoiceChat(connection));
   const { speaking } = useSyncExternalStore(voice.subscribe, voice.getSnapshot);
+  const difficulty = aiDifficulty(view);
   const isYourTurn = view.turnId === view.youId;
-  const isAfterBomb = view.lastEvent !== null && 'kind' in view.lastEvent && view.lastEvent.kind === 'bomb';
+  const championDelayMs = championDelay(view);
   const leaderboard = <Leaderboard players={view.players} youId={view.youId} />;
 
   useEffect(() => {
@@ -65,13 +81,14 @@ export function RoomShell({
 
   async function invite() {
     const url = window.location.href;
+    const inviteText = `Gabung ke meja ${code}${passkey ? `, pass key: ${passkey}` : ''}`;
     if (navigator.share) {
       await navigator
-        .share({ title: 'Pokeran Yuk!', text: `Gabung ke meja ${code}`, url })
+        .share({ title: 'Pokeran Yuk!', text: inviteText, url })
         .catch(() => undefined);
       return;
     }
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(passkey ? `${inviteText}\n${url}` : url);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
   }
@@ -79,7 +96,7 @@ export function RoomShell({
   function leave() {
     if (!window.confirm(leaveWarning)) return;
     connection.leave();
-    navigate('/');
+    navigate(GAME_PATHS[view.game]);
   }
 
   return (
@@ -89,7 +106,19 @@ export function RoomShell({
           <Icon name="leave" />
         </button>
         <div className="room-title">
-          <h1>Meja <strong>{code}</strong></h1>
+          <h1>
+            {difficulty ? (
+              <strong>Lawan AI {DIFFICULTIES[difficulty].name}</strong>
+            ) : (
+              <>Meja <strong>{code}</strong></>
+            )}
+            {passkey && (
+              <span className="room-passkey" title="Pass key">
+                <Icon name="lock" label="Pass key" />
+                {passkey}
+              </span>
+            )}
+          </h1>
           {view.roundNumber > 0 && (
             <p>
               Ronde {view.roundNumber}
@@ -97,10 +126,12 @@ export function RoomShell({
             </p>
           )}
         </div>
-        <button type="button" className="button button-small invite" onClick={invite}>
-          <Icon name="share" />
-          <span>{copied ? 'Disalin' : 'Ajak'}</span>
-        </button>
+        {!difficulty && (
+          <button type="button" className="button button-small invite" onClick={invite}>
+            <Icon name="share" />
+            <span>{copied ? 'Disalin' : 'Ajak'}</span>
+          </button>
+        )}
         <DialogButton
           className="icon-button leaderboard-button"
           label="Leaderboard"
@@ -137,9 +168,9 @@ export function RoomShell({
         {leaderboard}
       </aside>
       {view.phase === 'champion' && (
-        <div className={`champion ${isAfterBomb ? 'champion-after-bomb' : ''}`} role="status">
+        <div className="champion" role="status" style={{ animationDelay: `${championDelayMs}ms` }}>
           <Icon name="trophy" />
-          <h2>{playerName(view, view.championId)} menang ronde {view.roundNumber}!</h2>
+          <h2>{playerNames(view, championIds(view))} menang ronde {view.roundNumber}!</h2>
           <p>Dapat 1 poin</p>
           {leaderboard}
         </div>
@@ -152,7 +183,7 @@ export function RoomShell({
         {isYourTurn && view.timer && <TurnTimer key={revision} timer={view.timer} />}
         <div className="dock-tools">
           <EmotePicker connection={connection} />
-          <VoiceControls voice={voice} />
+          {!difficulty && <VoiceControls voice={voice} />}
         </div>
         {dock}
       </section>

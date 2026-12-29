@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { classify, suggestPlay, validatePlay } from '../../shared/banting.ts';
 import type { Card } from '../../shared/cards.ts';
 import type { BantingPlayerView, BantingView, ClientMessage } from '../../shared/protocol.ts';
-import { playerName } from '../players.ts';
+import { aiDifficulty, playerName } from '../players.ts';
 import { Countdown } from './Countdown.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 
@@ -135,7 +135,11 @@ function IdleControls({ you, view, send }: Omit<BantingHandProps, 'revision'>) {
   if (you.away) {
     return (
       <div className="controls">
-        <p>Kamu lagi istirahat, jadi otomatis pass.</p>
+        <p>
+          {aiDifficulty(view)
+            ? 'Meja dijeda sampai kamu balik.'
+            : 'Kamu lagi istirahat, jadi otomatis pass.'}
+        </p>
         <button type="button" className="button button-primary" onClick={() => send({ type: 'back' })}>
           Main lagi
         </button>

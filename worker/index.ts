@@ -1,6 +1,7 @@
-import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../shared/protocol.ts';
-import { isGameId } from '../shared/games.ts';
-import { LOBBY_NAME, type Env } from './room.ts';
+import { isPasskey, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../shared/protocol.ts';
+import { isDifficulty } from '../shared/difficulty.ts';
+import { GAMES, isGameId, type GameId } from '../shared/games.ts';
+import { LOBBY_NAME, type BotSetup, type Env, type RoomSetup } from './room.ts';
 
 export { Lobby } from './lobby.ts';
 export { Room } from './room.ts';
@@ -45,13 +46,29 @@ async function iceServersForPlayer(request: Request, env: Env, code: string): Pr
   return Response.json(await iceServers(env), { headers: { 'Cache-Control': 'no-store' } });
 }
 
+function parseBots(value: unknown, game: GameId): BotSetup | null {
+  const { minPlayers, capacity } = GAMES[game];
+  const { difficulty, count } = (value ?? {}) as Record<string, unknown>;
+  const isValidCount =
+    typeof count === 'number' && Number.isInteger(count) && count >= minPlayers - 1 && count < capacity;
+  return isDifficulty(difficulty) && isValidCount ? { difficulty, count } : null;
+}
+
+function parseRoomSetup(body: unknown): RoomSetup | null {
+  const { game, passkey, bots } = (body ?? {}) as Record<string, unknown>;
+  if (!isGameId(game)) return null;
+  if (passkey != null && !isPasskey(passkey)) return null;
+  const parsedBots = parseBots(bots, game);
+  if (bots != null && !parsedBots) return null;
+  return { game, passkey: passkey ?? null, bots: parsedBots };
+}
+
 async function createRoom(request: Request, env: Env): Promise<Response> {
-  const body = await request.json<{ listed?: unknown; game?: unknown } | null>().catch(() => null);
-  const listed = body?.listed === true;
-  const game = isGameId(body?.game) ? body.game : 'holdem';
+  const setup = parseRoomSetup(await request.json().catch(() => null));
+  if (!setup) return Response.json({ error: 'invalid_setup' }, { status: 400 });
   for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
     const code = randomCode();
-    if (await env.ROOMS.getByName(code).create(code, listed, game)) {
+    if (await env.ROOMS.getByName(code).create(code, setup)) {
       return Response.json({ code }, { status: 201 });
     }
   }

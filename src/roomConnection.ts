@@ -2,12 +2,14 @@ import {
   CLOSE_REJECTED,
   CLOSE_REPLACED,
   type ClientMessage,
+  type RejectedPasskey,
   type RejectReason,
   type ServerMessage,
   type RoomView,
 } from '../shared/protocol.ts';
 import type { EmoteId } from '../shared/emotes.ts';
 import { detectEvents, type GameEvent } from '../shared/gameEvents.ts';
+import type { RoomEntry } from './navigation.ts';
 import { clearToken, loadName, loadToken, saveToken } from './storage.ts';
 
 export type RoomEvent =
@@ -18,13 +20,34 @@ export type RoomEvent =
 export type RoomSnapshot =
   | { status: 'needs_name' }
   | { status: 'connecting' }
-  | { status: 'rejected'; reason: Exclude<RejectReason, 'session_expired'> }
+  | { status: 'needs_passkey'; problem: RejectedPasskey }
+  | { status: 'rejected'; reason: Exclude<RejectReason, 'session_expired' | RejectedPasskey> }
   | { status: 'replaced' }
-  | { status: 'playing'; view: RoomView; revision: number; online: boolean };
+  | {
+      status: 'playing';
+      view: RoomView;
+      revision: number;
+      online: boolean;
+      passkey: string | null;
+    };
 
 const PING_INTERVAL_MS = 15_000;
 const PONG_TIMEOUT_MS = 5_000;
 const MAX_RETRY_MS = 8_000;
+
+function snapshotAfterRejection(reason: RejectReason): RoomSnapshot {
+  switch (reason) {
+    case 'session_expired':
+      return { status: 'needs_name' };
+    case 'passkey_required':
+    case 'passkey_wrong':
+    case 'passkey_locked':
+      return { status: 'needs_passkey', problem: reason };
+    case 'not_found':
+    case 'full':
+      return { status: 'rejected', reason };
+  }
+}
 
 export class RoomConnection {
   private readonly code: string;
@@ -38,8 +61,11 @@ export class RoomConnection {
   private pingTimer: number | undefined;
   private pongTimer: number | undefined;
 
-  constructor(code: string, autoJoin: boolean) {
+  private passkey: string | null;
+
+  constructor(code: string, { autoJoin = false, passkey = null }: RoomEntry) {
     this.code = code;
+    this.passkey = passkey;
     const canJoin = loadToken(code) !== null || (autoJoin && loadName() !== '');
     this.snapshot = { status: canJoin ? 'connecting' : 'needs_name' };
   }
@@ -78,7 +104,12 @@ export class RoomConnection {
     const socket = new WebSocket(`${origin}/api/rooms/${this.code}/socket`);
     this.socket = socket;
     socket.onopen = () => {
-      this.send({ type: 'join', name: loadName(), token: loadToken(this.code) });
+      this.send({
+        type: 'join',
+        name: loadName(),
+        token: loadToken(this.code),
+        passkey: this.passkey,
+      });
       this.pingTimer = window.setInterval(this.ping, PING_INTERVAL_MS);
     };
     socket.onmessage = ({ data }: MessageEvent<string>) => {
@@ -86,6 +117,11 @@ export class RoomConnection {
       if (data !== 'pong') this.receive(JSON.parse(data) as ServerMessage);
     };
     socket.onclose = ({ code }) => this.handleClose(code);
+  }
+
+  enterPasskey(passkey: string): void {
+    this.passkey = passkey;
+    this.connect();
   }
 
   send(message: ClientMessage): void {
@@ -109,6 +145,7 @@ export class RoomConnection {
     switch (message.type) {
       case 'joined':
         this.attempts = 0;
+        this.passkey = message.passkey;
         saveToken(this.code, message.token);
         break;
       case 'emote':
@@ -123,6 +160,7 @@ export class RoomConnection {
           view: message.view,
           revision: this.revision,
           online: true,
+          passkey: this.passkey,
         });
         const events = previous ? detectEvents(previous, message.view) : [];
         if (events.length > 0) this.emit({ type: 'game', events, view: message.view });
@@ -130,11 +168,7 @@ export class RoomConnection {
       }
       case 'rejected':
         clearToken(this.code);
-        this.update(
-          message.reason === 'session_expired'
-            ? { status: 'needs_name' }
-            : { status: 'rejected', reason: message.reason },
-        );
+        this.update(snapshotAfterRejection(message.reason));
         break;
     }
   }

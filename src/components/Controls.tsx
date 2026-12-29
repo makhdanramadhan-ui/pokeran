@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ClientMessage, HoldemPlayerView, HoldemView } from '../../shared/protocol.ts';
 import { ABSENCE_PENALTY, type Action, type Options } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
+import { aiDifficulty } from '../players.ts';
 
 interface ControlsProps {
   view: HoldemView;
@@ -24,7 +25,11 @@ export function Controls({ view, you, send }: ControlsProps) {
   if (you.away) {
     return (
       <div className="controls">
-        <p>Kamu lagi istirahat. Tiap putaran chip kamu berkurang {ABSENCE_PENALTY}.</p>
+        <p>
+          {aiDifficulty(view)
+            ? 'Meja dijeda sampai kamu balik.'
+            : `Kamu lagi istirahat. Tiap putaran chip kamu berkurang ${ABSENCE_PENALTY}.`}
+        </p>
         <button className="button button-primary" onClick={() => send({ type: 'back' })}>
           Main lagi
         </button>

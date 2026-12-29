@@ -92,7 +92,7 @@ test('an all-in showdown reports the shout, one board event per street and both 
     { type: 'allInLose', playerIds: ['p1'] },
   ]);
   assert.deepEqual(game.after(() => startNextHand(game.table, shuffledDeck())), [
-    { type: 'champion', playerId: 'p0' },
+    { type: 'champion', playerIds: ['p0'] },
   ]);
 });
 

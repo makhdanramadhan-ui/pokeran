@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RoomSummary } from '../../shared/protocol.ts';
-import { GAMES } from '../../shared/games.ts';
+import { Icon } from './Icon.tsx';
+import { GAMES, type GameId } from '../../shared/games.ts';
 
 const REFRESH_MS = 5_000;
 
@@ -40,14 +41,20 @@ function matches(room: RoomSummary, query: string): boolean {
   return [room.code, ...room.players].some((text) => text.toLowerCase().includes(query));
 }
 
-export function RoomList({ onJoin }: { onJoin: (code: string) => void }) {
-  const { rooms, failed } = useRooms();
+interface RoomListProps {
+  game: GameId;
+  onJoin: (code: string) => void;
+}
+
+export function RoomList({ game, onJoin }: RoomListProps) {
+  const { rooms: allRooms, failed } = useRooms();
+  const rooms = allRooms?.filter((room) => room.game === game);
   const [search, setSearch] = useState('');
   const visible = rooms?.filter((room) => matches(room, search.trim().toLowerCase())) ?? [];
 
   return (
     <section className="rooms" aria-labelledby="rooms-title">
-      <h2 id="rooms-title">Meja yang lagi buka{rooms && ` (${rooms.length})`}</h2>
+      <h2 id="rooms-title">Meja {GAMES[game].name} yang buka{rooms && ` (${rooms.length})`}</h2>
       <input
         type="search"
         aria-label="Cari meja"
@@ -74,18 +81,21 @@ export function RoomList({ onJoin }: { onJoin: (code: string) => void }) {
 }
 
 function RoomRow({ room, onJoin }: { room: RoomSummary; onJoin: (code: string) => void }) {
-  const { name, capacity } = GAMES[room.game];
+  const { capacity } = GAMES[room.game];
   const isFull = room.players.length >= capacity;
   return (
     <li className="room-row">
       <div className="room-row-info">
         <p className="room-row-title">
-          <strong>{room.code}</strong>
+          <strong>
+            {room.code}
+            {room.isPrivate && <Icon name="lock" label="Privat, pakai pass key" />}
+          </strong>
           <span>{room.players.length}/{capacity} orang</span>
         </p>
         <p className="room-row-players">{room.players.join(', ')}</p>
         <p className="room-row-status">
-          {name}, {room.playing ? `lagi main ronde ${room.roundNumber}` : 'nunggu pemain'}
+          {room.playing ? `Lagi main ronde ${room.roundNumber}` : 'Nunggu pemain'}
         </p>
       </div>
       <button

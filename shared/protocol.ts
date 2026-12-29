@@ -1,5 +1,7 @@
 import { HAND_SIZE, type BantingEvent, type BantingPlayer, type BantingStatus, type BantingTable, type Play } from './banting.ts';
-import { isCard, type Card } from './cards.ts';
+import { isCard, type Card, type Rank } from './cards.ts';
+import type { Difficulty } from './difficulty.ts';
+import type { HonestyPlayer, HonestyTable, Question } from './honesty.ts';
 import { isEmoteId, type EmoteId } from './emotes.ts';
 import type { GameId } from './games.ts';
 import type { SeatedPlayer, VoiceState } from './seating.ts';
@@ -23,15 +25,21 @@ export const MAX_NAME_LENGTH = 14;
 export const ROOM_CODE_LENGTH = 5;
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+export const PASSKEY_LENGTH = 4;
+
+export const isPasskey = (value: unknown): value is string =>
+  typeof value === 'string' && /^\S{4}$/u.test(value);
+
 export const CLOSE_REPLACED = 4000;
 export const CLOSE_REJECTED = 4001;
 
 export type ClientMessage =
-  | { type: 'join'; name: string; token: string | null }
+  | { type: 'join'; name: string; token: string | null; passkey: string | null }
   | { type: 'start' }
   | { type: 'act'; action: Action }
   | { type: 'play'; cards: Card[] }
   | { type: 'pass' }
+  | { type: 'ask'; targetId: string; card: Card }
   | { type: 'back' }
   | { type: 'leave' }
   | { type: 'emote'; emote: EmoteId }
@@ -43,13 +51,15 @@ export interface RoomSummary {
   game: GameId;
   players: string[];
   playing: boolean;
+  isPrivate: boolean;
   roundNumber: number;
 }
 
-export type RejectReason = 'not_found' | 'full' | 'session_expired';
+export type RejectedPasskey = 'passkey_required' | 'passkey_wrong' | 'passkey_locked';
+export type RejectReason = 'not_found' | 'full' | 'session_expired' | RejectedPasskey;
 
 export type ServerMessage =
-  | { type: 'joined'; token: string }
+  | { type: 'joined'; token: string; passkey: string | null }
   | { type: 'rejected'; reason: RejectReason }
   | { type: 'table'; view: RoomView }
   | { type: 'emote'; playerId: string; emote: EmoteId }
@@ -68,6 +78,7 @@ export interface SeatView {
   connected: boolean;
   away: boolean;
   voice: VoiceState;
+  bot: Difficulty | null;
 }
 
 export interface HoldemPlayerView extends SeatView {
@@ -123,7 +134,28 @@ export interface BantingView {
   timer: TimerView | null;
 }
 
-export type RoomView = HoldemView | BantingView;
+export interface HonestyPlayerView extends SeatView {
+  isPlaying: boolean;
+  cardCount: number;
+  cards: Card[] | null;
+  sets: Rank[];
+}
+
+export interface HonestyView {
+  game: 'honesty';
+  youId: string;
+  phase: HonestyTable['phase'];
+  roundNumber: number;
+  championIds: string[];
+  lastQuestion: Question | null;
+  deckCount: number;
+  newCard: Card | null;
+  players: HonestyPlayerView[];
+  turnId: string | null;
+  timer: TimerView | null;
+}
+
+export type RoomView = HoldemView | BantingView | HonestyView;
 
 export interface TableSeats<T extends SeatView = SeatView> {
   youId: string;
@@ -138,6 +170,7 @@ const seatView = (player: SeatedPlayer): SeatView => ({
   connected: player.disconnectedAt === null,
   away: player.away,
   voice: player.voice,
+  bot: player.bot,
 });
 
 export function holdemView(table: Table, you: Player, timer: TimerView | null): HoldemView {
@@ -200,6 +233,32 @@ export function bantingView(
   };
 }
 
+export function honestyView(
+  table: HonestyTable,
+  you: HonestyPlayer,
+  timer: TimerView | null,
+): HonestyView {
+  return {
+    game: 'honesty',
+    youId: you.id,
+    phase: table.phase,
+    roundNumber: table.roundNumber,
+    championIds: table.championIds,
+    lastQuestion: table.questions.at(-1) ?? null,
+    deckCount: table.deck.length,
+    newCard: you.newCard,
+    players: table.players.map((player) => ({
+      ...seatView(player),
+      isPlaying: player.isPlaying,
+      cardCount: player.hand.length,
+      cards: player === you ? player.hand : null,
+      sets: player.sets,
+    })),
+    turnId: table.turnId,
+    timer,
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
@@ -231,7 +290,12 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'join': {
       if (typeof value.name !== 'string') return null;
       const name = value.name.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME_LENGTH);
-      return { type: 'join', name, token: typeof value.token === 'string' ? value.token : null };
+      return {
+        type: 'join',
+        name,
+        token: typeof value.token === 'string' ? value.token : null,
+        passkey: isPasskey(value.passkey) ? value.passkey : null,
+      };
     }
     case 'act': {
       const action = parseAction(value.action);
@@ -250,6 +314,10 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'play':
       return Array.isArray(value.cards) && value.cards.length <= HAND_SIZE && value.cards.every(isCard)
         ? { type: 'play', cards: value.cards }
+        : null;
+    case 'ask':
+      return typeof value.targetId === 'string' && isCard(value.card)
+        ? { type: 'ask', targetId: value.targetId, card: value.card }
         : null;
     case 'start':
     case 'pass':

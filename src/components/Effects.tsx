@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EMOTES, type EmoteId } from '../../shared/emotes.ts';
+import { rankText } from '../../shared/cards.ts';
+import { cardText } from '../format.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
 import type { RoomView, SeatView } from '../../shared/protocol.ts';
 import { announce, announceEmote } from '../audio/announcer.ts';
@@ -30,6 +32,24 @@ function bannerFor(event: GameEvent, view: RoomView): Omit<Banner, 'key'> | null
         detail: event.victimId
           ? `${playerName(view, event.victimId)} dibantai ${playerName(view, event.playerId)}`
           : `Dari ${playerName(view, event.playerId)}`,
+      };
+    case 'answer':
+      return event.isCorrect
+        ? {
+            tone: 'win',
+            title: 'KENA!',
+            detail: `${playerName(view, event.targetId)} kasih ${cardText(event.card)} ke ${playerName(view, event.playerId)}`,
+          }
+        : {
+            tone: 'lose',
+            title: 'GAADA!',
+            detail: `${playerName(view, event.targetId)} nggak punya ${cardText(event.card)}`,
+          };
+    case 'set':
+      return {
+        tone: 'allin',
+        title: 'JADI!',
+        detail: `${playerName(view, event.playerId)} kumpulin empat ${rankText(event.rank)}`,
       };
     case 'allInWin':
       return { tone: 'win', title: 'GOKIL!', detail: `${playerNames(view, event.playerIds)} menang all-in` };

@@ -83,6 +83,11 @@ export class Room extends DurableObject<Env> {
     return true;
   }
 
+  hasConnectedPlayer(token: string): boolean {
+    const players = this.state?.table.players ?? [];
+    return players.some((player) => player.token === token && player.disconnectedAt === null);
+  }
+
   async refreshListing(code: string): Promise<void> {
     if (!this.state) {
       await this.env.LOBBY.getByName(LOBBY_NAME).remove(code);

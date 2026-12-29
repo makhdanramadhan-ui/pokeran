@@ -92,6 +92,14 @@ export class RoomConnection {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
   }
 
+  async fetchIceServers(): Promise<RTCIceServer[]> {
+    const response = await fetch(`/api/rooms/${this.code}/ice`, {
+      headers: { Authorization: `Bearer ${loadToken(this.code)}` },
+    });
+    if (!response.ok) throw new Error(`ICE servers were refused with ${response.status}`);
+    return (await response.json()) as RTCIceServer[];
+  }
+
   leave(): void {
     this.send({ type: 'leave' });
     clearToken(this.code);

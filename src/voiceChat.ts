@@ -74,9 +74,10 @@ export class VoiceChat {
     } catch {
       problem = 'Mic tidak bisa dipakai. Kamu tetap bisa dengar yang lain.';
     }
-    this.iceServers = await fetch('/api/ice')
-      .then((response) => response.json() as Promise<RTCIceServer[]>)
-      .catch(() => []);
+    this.iceServers = await this.room.fetchIceServers().catch((error: unknown) => {
+      console.warn('Voice chat continues without relay servers', error);
+      return [];
+    });
 
     this.meterTimer = window.setInterval(() => this.measure(), METER_INTERVAL_MS);
     gameAudio.setVoiceActive(true);

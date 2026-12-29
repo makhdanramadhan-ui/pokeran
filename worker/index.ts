@@ -5,6 +5,7 @@ export { Lobby } from './lobby.ts';
 export { Room } from './room.ts';
 
 const SOCKET_PATH = /^\/api\/rooms\/([A-Z0-9]+)\/socket$/;
+const ICE_PATH = /^\/api\/rooms\/([A-Z0-9]+)\/ice$/;
 const CREATE_ATTEMPTS = 5;
 
 function randomCode(): string {
@@ -35,6 +36,14 @@ async function iceServers(env: Env): Promise<unknown[]> {
   return (await response.json<{ iceServers: unknown[] }>()).iceServers;
 }
 
+async function iceServersForPlayer(request: Request, env: Env, code: string): Promise<Response> {
+  const token = request.headers.get('Authorization')?.replace('Bearer ', '');
+  if (!token || !(await env.ROOMS.getByName(code).hasConnectedPlayer(token))) {
+    return new Response('Forbidden', { status: 403 });
+  }
+  return Response.json(await iceServers(env), { headers: { 'Cache-Control': 'no-store' } });
+}
+
 async function createRoom(request: Request, env: Env): Promise<Response> {
   const body = await request.json<{ listed?: unknown } | null>().catch(() => null);
   const listed = body?.listed === true;
@@ -56,9 +65,8 @@ export default {
       return Response.json(rooms, { headers: { 'Cache-Control': 'no-store' } });
     }
 
-    if (pathname === '/api/ice') {
-      return Response.json(await iceServers(env), { headers: { 'Cache-Control': 'no-store' } });
-    }
+    const iceCode = ICE_PATH.exec(pathname)?.[1];
+    if (iceCode) return iceServersForPlayer(request, env, iceCode);
 
     const code = SOCKET_PATH.exec(pathname)?.[1];
     if (!code) return new Response('Not found', { status: 404 });

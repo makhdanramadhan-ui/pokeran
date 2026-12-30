@@ -22,8 +22,8 @@ import { bindGame, configure, createGameTable, type GameTable } from './games.ts
 export interface Env {
   ROOMS: DurableObjectNamespace<Room>;
   LOBBY: DurableObjectNamespace<Lobby>;
-  TURN_KEY_ID?: string;
-  TURN_KEY_API_TOKEN?: string;
+  TURN_USERNAME?: string;
+  TURN_PASSWORD?: string;
 }
 
 export const LOBBY_NAME = 'main';

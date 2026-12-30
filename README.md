@@ -114,12 +114,14 @@ npx wrangler login
 npm run deploy
 ```
 
-Voice chat uses STUN by default. Some mobile networks block direct connections and need a TURN relay. To enable one, create a TURN key under Realtime in the Cloudflare dashboard and store it as secrets:
+Voice chat connects players directly and falls back to a TURN relay on networks that block direct connections. The relay is [ExpressTURN](https://www.expressturn.com). Create a free account and store its credentials as secrets:
 
 ```sh
-npx wrangler secret put TURN_KEY_ID
-npx wrangler secret put TURN_KEY_API_TOKEN
+npx wrangler secret put TURN_USERNAME
+npx wrangler secret put TURN_PASSWORD
 ```
+
+Without these secrets, voice chat still works on networks that allow direct connections. The server only shares the relay credentials with players who are seated at a table.
 
 ## Credits
 

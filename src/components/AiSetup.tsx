@@ -39,7 +39,6 @@ export function AiSetup({ game }: { game: GameId }) {
       <Form className="panel menu-column" onSubmit={start}>
         <ChoiceGroup
           legend={t.difficulty}
-          name="difficulty"
           value={difficulty}
           onChange={setDifficulty}
           choices={(Object.keys(DIFFICULTIES) as Difficulty[]).map((level) => ({

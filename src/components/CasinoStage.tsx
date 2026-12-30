@@ -18,8 +18,9 @@ function flatLayout(count: number): SceneLayout {
       x: 50 + 41 * Math.cos(angle),
       y: 46 + 36 * Math.sin(angle),
     })),
-    pot: { x: 50, y: 34 },
-    status: { x: 50, y: 66 },
+    pot: { x: 50, y: 40 },
+    status: { x: 50, y: 60 },
+    question: { x: 50, y: 34 },
     dealer: { x: 50, y: 6 },
   };
 }

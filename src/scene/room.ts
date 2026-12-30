@@ -66,6 +66,8 @@ function feltTexture(shape: TableShape): CanvasTexture {
     context.beginPath();
     context.ellipse(width / 2, height / 2, width * 0.35, height * 0.33, 0, 0, Math.PI * 2);
     context.stroke();
+    const hasRoomForLogo = shape.radiusZ > shape.radiusX;
+    if (!hasRoomForLogo) return;
     context.fillStyle = 'rgb(255 214 120 / 0.5)';
     context.textAlign = 'center';
     context.font = `800 ${Math.min(62, width * 0.072)}px 'Bricolage Grotesque Variable', sans-serif`;

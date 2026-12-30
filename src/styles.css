@@ -1432,3 +1432,37 @@ form[data-attempted] .field input:invalid {
     transition: none;
   }
 }
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .dialog:has(> :is(.ai-seats, .dialog-form)) {
+    width: min(100% - 1.5rem, 42rem);
+    padding: 0.8rem 1.1rem 1rem;
+  }
+
+  .ai-seats,
+  .dialog-form {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 0.6rem 1.25rem;
+    margin-top: 0.3rem;
+  }
+
+  .ai-seats > p,
+  .dialog-form > .button {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .dialog-form .choices-detail {
+    display: none;
+  }
+
+  .ai-seats > :is(fieldset, .button) {
+    grid-column: 1;
+  }
+
+  .ai-seats > ul {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+  }
+}

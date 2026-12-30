@@ -55,7 +55,6 @@ export function OnlineLobby({ game }: { game: GameId }) {
           <NameField value={name} onChange={setName} />
           <ChoiceGroup
             legend={t.tableType}
-            name="access"
             value={access}
             onChange={setAccess}
             choices={[

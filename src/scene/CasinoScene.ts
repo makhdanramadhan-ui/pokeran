@@ -33,7 +33,7 @@ import { highlightedCards } from '../highlights.ts';
 import { DEAL_INTERVAL_MS } from '../timing.ts';
 import { Actor, type Gesture } from './actor.ts';
 import { Animator } from './animator.ts';
-import { CardMesh } from './cards.ts';
+import { CARD_RATIO, CardMesh } from './cards.ts';
 import { createChipStack } from './chips.ts';
 import { Confetti } from './confetti.ts';
 import { dressAsDevil } from './devil.ts';
@@ -59,12 +59,14 @@ export interface SceneLayout {
   seats: Anchor[];
   pot: Anchor;
   status: Anchor;
+  question: Anchor;
   dealer: Anchor;
 }
 
 const BOARD_CARD_WIDTH = 0.76;
 const BOARD_GAP = 0.07;
 const BOARD_Z = 0.12;
+const BOARD_LIFT = 0.16;
 const HAND_CARD_WIDTH = 0.42;
 const FAN_STEP = 0.07;
 const MAX_FAN_WIDTH = 0.91;
@@ -421,13 +423,20 @@ export class CasinoScene {
       const point = new Vector3(x, y, z).project(this.camera);
       return { x: (point.x + 1) * 50, y: (1 - point.y) * 50 };
     };
+    const boardEdge = (side: 1 | -1): Anchor => {
+      const { y, z } = new Vector3(0, (side * BOARD_CARD_WIDTH * CARD_RATIO) / 2, 0)
+        .applyQuaternion(BOARD_POSE)
+        .add(new Vector3(0, SURFACE + BOARD_LIFT, BOARD_Z));
+      return project(0, y, z);
+    };
     this.onLayout({
       seats: angles.map((angle) => {
         const { x, z } = pointAt(this.shape, angle, SEAT_OFFSET);
         return project(x, 1.2, z);
       }),
-      pot: project(0, TABLE_HEIGHT, BOARD_Z - 1.02),
-      status: project(0, TABLE_HEIGHT, BOARD_Z + 0.98),
+      pot: boardEdge(1),
+      status: boardEdge(-1),
+      question: project(0, TABLE_HEIGHT, BOARD_Z - 1.02),
       dealer: project(0, 2.3, dealerPoint(this.shape, 0.62).z),
     });
   }
@@ -595,7 +604,7 @@ export class CasinoScene {
       this.animator.move(card, {
         position: new Vector3(
           (slot - (cards.length - 1) / 2) * (BOARD_CARD_WIDTH + BOARD_GAP),
-          SURFACE + 0.16,
+          SURFACE + BOARD_LIFT,
           BOARD_Z,
         ),
         rotation: BOARD_POSE,
@@ -630,7 +639,7 @@ export class CasinoScene {
   }
 
   private get potPosition(): Vector3 {
-    return new Vector3(1.15, SURFACE, BOARD_Z - 0.98);
+    return new Vector3(1.4, SURFACE, BOARD_Z - 0.98);
   }
 
   private sendChips(chips: Object3D, destination: Vector3, delay = 0): void {
@@ -677,7 +686,7 @@ export class CasinoScene {
       card.showFace(face);
       this.boardCards.push(card);
       this.animator.move(card, {
-        position: new Vector3((slot - 2) * (BOARD_CARD_WIDTH + BOARD_GAP), SURFACE + 0.16, BOARD_Z),
+        position: new Vector3((slot - 2) * (BOARD_CARD_WIDTH + BOARD_GAP), SURFACE + BOARD_LIFT, BOARD_Z),
         rotation: BOARD_POSE,
         lift: 0.7,
         duration: 560,

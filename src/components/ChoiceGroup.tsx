@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 type ChoiceValue = string | number | null;
 
 interface ChoiceGroupProps<Value extends ChoiceValue> {
   legend: string;
-  name: string;
   value: Value;
   choices: { value: Value; label: ReactNode; detail?: string }[];
   onChange: (value: Value) => void;
@@ -12,11 +11,11 @@ interface ChoiceGroupProps<Value extends ChoiceValue> {
 
 export function ChoiceGroup<Value extends ChoiceValue>({
   legend,
-  name,
   value,
   choices,
   onChange,
 }: ChoiceGroupProps<Value>) {
+  const name = useId();
   const selected = choices.find((choice) => choice.value === value);
   return (
     <fieldset className="choices">

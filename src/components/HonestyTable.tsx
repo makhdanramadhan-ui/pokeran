@@ -63,7 +63,7 @@ export function HonestyTable({ view, ...room }: RoomProps<HonestyView>) {
               />
             ))}
           </ul>
-          <QuestionBox view={view} style={{ left: `${layout.pot.x}%`, top: `${layout.pot.y}%` }} />
+          <QuestionBox view={view} style={{ left: `${layout.question.x}%`, top: `${layout.question.y}%` }} />
           <div
             className="table-status"
             role="status"

@@ -12,7 +12,7 @@ import { SUIT_PATHS } from '../suits.ts';
 
 const WIDTH = 256;
 const HEIGHT = 358;
-const CARD_RATIO = HEIGHT / WIDTH;
+export const CARD_RATIO = HEIGHT / WIDTH;
 
 const plane = new PlaneGeometry(1, CARD_RATIO);
 const glowPlane = new PlaneGeometry(1.14, CARD_RATIO + 0.14);

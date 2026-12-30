@@ -104,7 +104,6 @@ function BantingFields({ settings, onChange }: FieldsProps<BantingSettings>) {
     <>
       <ChoiceGroup
         legend={t.cardsPerPlayer}
-        name="hand-size"
         value={settings.handSize}
         onChange={(handSize) => onChange({ ...settings, handSize })}
         choices={BANTING_HAND_SIZES.map((size) => ({
@@ -115,7 +114,6 @@ function BantingFields({ settings, onChange }: FieldsProps<BantingSettings>) {
       />
       <ChoiceGroup
         legend={t.starter}
-        name="starter"
         value={settings.starter}
         onChange={(starter) => onChange({ ...settings, starter })}
         choices={[
@@ -137,7 +135,6 @@ function HonestyFields({
   return (
     <ChoiceGroup
       legend={t.cardsPerPlayer}
-      name="hand-size"
       value={settings.handSize}
       onChange={(handSize) => onChange({ ...settings, handSize })}
       choices={[

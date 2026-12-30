@@ -33,7 +33,6 @@ export function AiSeats({ view, connection }: AiSeatsProps) {
         <p>{t.explanation}</p>
         <ChoiceGroup
           legend={setup.difficulty}
-          name="ai-difficulty"
           value={difficulty}
           onChange={setDifficulty}
           choices={(Object.keys(DIFFICULTIES) as Difficulty[]).map((level) => ({

@@ -168,6 +168,13 @@ export const en: Messages = {
     help: "This browser doesn't let websites rotate the screen. Turn off rotation lock on your phone, then turn it sideways.",
     understood: 'Got it',
   },
+  chat: {
+    title: 'Table chat',
+    unread: (count) => (count === 1 ? 'Table chat, 1 new message' : `Table chat, ${count} new messages`),
+    empty: 'No messages yet. Say hi to the table!',
+    placeholder: 'Write a message',
+    send: 'Send',
+  },
   aiSeats: {
     button: 'Add AI players',
     title: 'AI players',
@@ -204,6 +211,9 @@ export const en: Messages = {
     taunt: 'Send an emote',
     turnMicOn: 'Turn mic on',
     muteMic: 'Mute mic',
+    listenOnly: 'Listen without a mic',
+    deafen: 'Mute everyone',
+    undeafen: 'Hear everyone again',
     leaveVoice: 'Leave voice chat',
     micProblem: "Your mic can't be used. You can still hear everyone else.",
     thinking: 'Turn',

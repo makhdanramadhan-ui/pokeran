@@ -177,6 +177,13 @@ export const id = {
     help: 'Browser ini nggak ngizinin web muter layar sendiri. Matiin kunci rotasi di HP kamu, lalu putar HP-nya.',
     understood: 'Oke',
   },
+  chat: {
+    title: 'Chat meja',
+    unread: (count: number) => `Chat meja, ${count} pesan baru`,
+    empty: 'Belum ada chat. Sapa dulu lawan kamu!',
+    placeholder: 'Tulis pesan',
+    send: 'Kirim',
+  },
   aiSeats: {
     button: 'Tambah AI',
     title: 'Pemain AI',
@@ -214,6 +221,9 @@ export const id = {
     taunt: 'Ejek lawan',
     turnMicOn: 'Nyalakan mic',
     muteMic: 'Bisukan mic',
+    listenOnly: 'Dengerin obrolan tanpa mic',
+    deafen: 'Matiin suara semua orang',
+    undeafen: 'Dengerin lagi',
     leaveVoice: 'Keluar dari obrolan suara',
     micProblem: 'Mic tidak bisa dipakai. Kamu tetap bisa dengar yang lain.',
     thinking: 'Mikir',

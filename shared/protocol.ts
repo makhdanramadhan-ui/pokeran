@@ -4,7 +4,7 @@ import { isDifficulty, type Difficulty } from './difficulty.ts';
 import type { HonestyPlayer, HonestyTable, PendingQuestion, Question } from './honesty.ts';
 import { isEmoteId, type EmoteId } from './emotes.ts';
 import type { GameId } from './games.ts';
-import type { SeatedPlayer, VoiceState } from './seating.ts';
+import { VOICE_STATES, type SeatedPlayer, type VoiceState } from './seating.ts';
 import type { BantingSettings, HoldemSettings, HonestySettings } from './settings.ts';
 import {
   isContender,
@@ -27,6 +27,7 @@ export const ROOM_CODE_LENGTH = 5;
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const PASSKEY_LENGTH = 4;
+export const MAX_CHAT_LENGTH = 200;
 
 export const isPasskey = (value: unknown): value is string =>
   typeof value === 'string' && /^\S{4}$/u.test(value);
@@ -47,8 +48,16 @@ export type ClientMessage =
   | { type: 'back' }
   | { type: 'leave' }
   | { type: 'emote'; emote: EmoteId }
+  | { type: 'chat'; text: string }
   | { type: 'voice'; state: VoiceState }
   | { type: 'signal'; to: string; data: string };
+
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  name: string;
+  text: string;
+}
 
 export interface RoomSummary {
   code: string;
@@ -69,7 +78,8 @@ export interface RoomAccess {
 }
 
 export type ServerMessage =
-  | { type: 'joined'; token: string; passkey: string | null }
+  | { type: 'joined'; token: string; passkey: string | null; chat: ChatMessage[] }
+  | { type: 'chat'; message: ChatMessage }
   | { type: 'rejected'; reason: RejectReason }
   | { type: 'table'; view: RoomView; access: RoomAccess }
   | { type: 'emote'; playerId: string; emote: EmoteId }
@@ -322,9 +332,14 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case 'emote':
       return isEmoteId(value.emote) ? { type: 'emote', emote: value.emote } : null;
     case 'voice':
-      return value.state === 'off' || value.state === 'muted' || value.state === 'live'
-        ? { type: 'voice', state: value.state }
+      return VOICE_STATES.some((state) => state === value.state)
+        ? { type: 'voice', state: value.state as VoiceState }
         : null;
+    case 'chat': {
+      if (typeof value.text !== 'string') return null;
+      const text = value.text.trim().replace(/\s+/g, ' ').slice(0, MAX_CHAT_LENGTH);
+      return text ? { type: 'chat', text } : null;
+    }
     case 'signal':
       return typeof value.to === 'string' && typeof value.data === 'string'
         ? { type: 'signal', to: value.to, data: value.data }

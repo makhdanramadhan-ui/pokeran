@@ -15,10 +15,11 @@ export function OrientationButton() {
       <button
         type="button"
         className="button button-small orientation-button"
+        aria-label={t[next]}
         onClick={async () => setNeedsHelp(!(await rotateTo(next)))}
       >
         <Icon name="rotate" />
-        {t[next]}
+        <span>{t[next]}</span>
       </button>
       {needsHelp && (
         <PopupCard

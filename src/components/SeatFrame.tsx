@@ -1,9 +1,16 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RoomView, SeatView } from '../../shared/protocol.ts';
+import type { VoiceState } from '../../shared/seating.ts';
 import { messages } from '../i18n/language.ts';
 import { Countdown } from './Countdown.tsx';
-import { Icon } from './Icon.tsx';
+import { Icon, type IconName } from './Icon.tsx';
 import { TurnTimer } from './TurnTimer.tsx';
+
+const VOICE_ICONS: Record<Exclude<VoiceState, 'off'>, IconName> = {
+  live: 'mic',
+  muted: 'micOff',
+  deafened: 'headphonesOff',
+};
 
 interface SeatFrameProps {
   player: SeatView;
@@ -50,12 +57,14 @@ export function SeatFrame({
       <div className="seat-tag">
         <p className="seat-name">
           <span>{player.id === view.youId ? messages().you : player.name}</span>
-          {marker}
-          {player.voice !== 'off' && <Icon name={player.voice === 'live' ? 'mic' : 'micOff'} />}
         </p>
-        <p className="seat-chips">{detail}</p>
+        <p className="seat-chips">
+          {detail}
+          {player.voice !== 'off' && <Icon name={VOICE_ICONS[player.voice]} />}
+        </p>
         {isTurn && view.timer && <TurnTimer key={revision} timer={view.timer} />}
       </div>
+      {marker}
       {isTurn && view.timer ? (
         <p className="badge badge-turn">
           {messages().room.thinking} <Countdown key={revision} remaining={view.timer.remaining} />

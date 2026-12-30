@@ -24,8 +24,8 @@ export function Room({ code }: { code: string }) {
 
   switch (snapshot.status) {
     case 'playing': {
-      const { view, access, revision, online, passkey } = snapshot;
-      const room = { code, access, revision, online, passkey, connection };
+      const { view, access, revision, online, passkey, chat } = snapshot;
+      const room = { code, access, revision, online, passkey, chat, connection };
       switch (view.game) {
         case 'holdem':
           return <HoldemTable {...room} view={view} />;

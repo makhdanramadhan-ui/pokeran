@@ -22,10 +22,10 @@ export function AiSeats({ view, connection }: AiSeatsProps) {
 
   return (
     <DialogButton
-      className="round-button"
+      className="button button-small ai-button"
       label={t.button}
       title={t.title}
-      trigger={<Icon name="robot" />}
+      trigger={<><Icon name="robot" /> {t.button}</>}
     >
       <div className="ai-seats">
         <p>{t.explanation}</p>

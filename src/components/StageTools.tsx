@@ -43,48 +43,47 @@ export function EmotePicker({ connection }: { connection: RoomConnection }) {
 export function VoiceControls({ voice }: { voice: VoiceChat }) {
   const { state, hasMicProblem } = useSyncExternalStore(voice.subscribe, voice.getSnapshot);
   const t = messages().room;
-  const [isJoining, setIsJoining] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const isConnected = state !== 'off';
+  const isLive = state === 'live';
+  const isListening = isLive || state === 'muted';
 
-  async function join() {
-    setIsJoining(true);
-    await voice.join();
-    setIsJoining(false);
+  async function run(action: () => Promise<void>) {
+    setIsBusy(true);
+    await action();
+    setIsBusy(false);
   }
 
-  if (state === 'off') {
-    return (
-      <div className="stage-tool stage-tool-right">
-        <button
-          type="button"
-          className="round-button"
-          aria-label={t.turnMicOn}
-          disabled={isJoining}
-          onClick={join}
-        >
-          <Icon name="micOff" />
-        </button>
-      </div>
-    );
-  }
   return (
     <div className="stage-tool stage-tool-right">
       {hasMicProblem && <p className="voice-problem" role="alert">{t.micProblem}</p>}
+      {isConnected && (
+        <button
+          type="button"
+          className="round-button round-button-danger"
+          aria-label={t.leaveVoice}
+          onClick={() => voice.leave()}
+        >
+          <Icon name="hangUp" />
+        </button>
+      )}
       <button
         type="button"
-        className="round-button round-button-danger"
-        aria-label={t.leaveVoice}
-        onClick={() => voice.leave()}
+        className={`round-button ${isListening ? 'round-button-live' : ''}`}
+        aria-label={isConnected ? (isListening ? t.deafen : t.undeafen) : t.listenOnly}
+        disabled={isBusy}
+        onClick={() => run(() => voice.toggleDeafen())}
       >
-        <Icon name="hangUp" />
+        <Icon name={isListening ? 'headphones' : 'headphonesOff'} />
       </button>
       <button
         type="button"
-        className={`round-button ${state === 'live' ? 'round-button-live' : ''}`}
-        aria-label={state === 'live' ? t.muteMic : t.turnMicOn}
-        disabled={hasMicProblem}
-        onClick={() => voice.toggleMute()}
+        className={`round-button ${isLive ? 'round-button-live' : ''}`}
+        aria-label={isLive ? t.muteMic : t.turnMicOn}
+        disabled={isBusy}
+        onClick={() => run(() => voice.toggleMicrophone())}
       >
-        <Icon name={state === 'live' ? 'mic' : 'micOff'} />
+        <Icon name={isLive ? 'mic' : 'micOff'} />
       </button>
     </div>
   );

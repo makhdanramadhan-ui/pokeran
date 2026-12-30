@@ -4,6 +4,7 @@ import {
   CLOSE_REJECTED,
   CLOSE_REPLACED,
   parseClientMessage,
+  type ChatMessage,
   type ClientMessage,
   type RejectedPasskey,
   type RejectReason,
@@ -51,6 +52,7 @@ interface RoomState {
   passkey: string | null;
   table: GameTable;
   timer: Timer | null;
+  chat: ChatMessage[];
 }
 
 const IDLE_ROOM_MS = 6 * 60 * 60 * 1000;
@@ -63,6 +65,8 @@ const BOT_TAUNTS: EmoteId[] = ['laugh', 'weak', 'scared', 'cool', 'hurry', 'luck
 const BIG_TAUNT_CHANCE = 0.7;
 const TAUNT_CHANCE = 0.05;
 const EMOTE_COOLDOWN_MS = 1_500;
+const CHAT_COOLDOWN_MS = 500;
+const CHAT_HISTORY = 50;
 const MAX_MESSAGE_LENGTH = 16_384;
 const STORAGE_KEY = 'room:v4';
 
@@ -82,12 +86,14 @@ export class Room extends DurableObject<Env> {
   private publishedSummary: string | undefined;
   private readonly wrongPasskeys = new Map<string, { count: number; lastAt: number }>();
   private readonly lastEmoteAt = new Map<string, number>();
+  private readonly lastChatAt = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     ctx.blockConcurrencyWhile(async () => {
       this.state = (await ctx.storage.get<RoomState>(STORAGE_KEY)) ?? null;
+      if (this.state) this.state.chat ??= [];
       for (const player of this.state?.table.players ?? []) {
         if (player.bot || this.socketsOf(player).length > 0) continue;
         player.disconnectedAt ??= Date.now();
@@ -99,7 +105,7 @@ export class Room extends DurableObject<Env> {
   async create(code: string, { setup, passkey, bots }: RoomSetup): Promise<boolean> {
     if (this.state) return false;
     const table = createGameTable(setup);
-    this.state = { code, listed: !bots, hostId: null, passkey, table, timer: null };
+    this.state = { code, listed: !bots, hostId: null, passkey, table, timer: null, chat: [] };
     for (let index = 0; bots && index < bots.count; index++) this.seatBot(table, bots.difficulty);
     await this.commit(this.state);
     return true;
@@ -139,6 +145,10 @@ export class Room extends DurableObject<Env> {
     } else {
       const player = this.playerOf(this.state.table, socket);
       if (!player) return;
+      if (message.type === 'chat') {
+        await this.sendChat(this.state, player, message.text);
+        return;
+      }
       if (message.type === 'emote' || message.type === 'signal') {
         this.relay(this.state.table, player, message);
         return;
@@ -303,7 +313,7 @@ export class Room extends DurableObject<Env> {
   private handle(
     state: RoomState,
     player: SeatedPlayer,
-    message: Exclude<ClientMessage, { type: 'join' | 'emote' | 'signal' }>,
+    message: Exclude<ClientMessage, { type: 'join' | 'emote' | 'signal' | 'chat' }>,
   ): void {
     const { table } = state;
     switch (message.type) {
@@ -352,6 +362,16 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  private async sendChat(state: RoomState, player: SeatedPlayer, text: string): Promise<void> {
+    const now = Date.now();
+    if (now - (this.lastChatAt.get(player.id) ?? 0) < CHAT_COOLDOWN_MS) return;
+    this.lastChatAt.set(player.id, now);
+    const message = { id: crypto.randomUUID(), playerId: player.id, name: player.name, text };
+    state.chat = [...state.chat, message].slice(-CHAT_HISTORY);
+    this.sendToPlayers(state.table, { type: 'chat', message });
+    await this.ctx.storage.put(STORAGE_KEY, state);
+  }
+
   private relay(
     table: GameTable,
     player: SeatedPlayer,
@@ -368,20 +388,19 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     if (now - (this.lastEmoteAt.get(player.id) ?? 0) < EMOTE_COOLDOWN_MS) return;
     this.lastEmoteAt.set(player.id, now);
-    this.broadcastEmote(table, player, message.emote);
+    this.sendToPlayers(table, { type: 'emote', playerId: player.id, emote: message.emote });
   }
 
-  private broadcastEmote(table: GameTable, player: SeatedPlayer, emote: EmoteId): void {
+  private sendToPlayers(table: GameTable, message: ServerMessage): void {
     for (const socket of this.ctx.getWebSockets()) {
-      if (!this.playerOf(table, socket)) continue;
-      this.send(socket, { type: 'emote', playerId: player.id, emote });
+      if (this.playerOf(table, socket)) this.send(socket, message);
     }
   }
 
   private maybeTaunt(table: GameTable, bot: SeatedPlayer): void {
     if (Math.random() > (isBigMove(table) ? BIG_TAUNT_CHANCE : TAUNT_CHANCE)) return;
     const emote = BOT_TAUNTS[Math.floor(Math.random() * BOT_TAUNTS.length)];
-    if (emote) this.broadcastEmote(table, bot, emote);
+    if (emote) this.sendToPlayers(table, { type: 'emote', playerId: bot.id, emote });
   }
 
   private async disconnect(socket: WebSocket): Promise<void> {
@@ -407,6 +426,7 @@ export class Room extends DurableObject<Env> {
       type: 'joined',
       token: player.token,
       passkey: this.state?.passkey ?? null,
+      chat: this.state?.chat ?? [],
     });
   }
 

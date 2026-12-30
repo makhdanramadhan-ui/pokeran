@@ -19,6 +19,7 @@ interface Peer {
   audio: HTMLAudioElement;
   isMakingOffer: boolean;
   ignoresOffer: boolean;
+  pendingSignals: Promise<void>;
 }
 
 const METER_INTERVAL_MS = 100;
@@ -38,6 +39,8 @@ export class VoiceChat {
   private iceServers: RTCIceServer[] = [];
   private microphone: MediaStream | null = null;
   private microphoneMeter: AnalyserNode | null = null;
+  private hasMicProblem = false;
+  private wasLiveBeforeDeafen = false;
   private view: TableSeats | null = null;
   private readonly lastHeardAt = new Map<string, number>();
   private meterTimer: number | undefined;
@@ -56,7 +59,7 @@ export class VoiceChat {
 
   attach(): void {
     this.unsubscribe = this.room.onEvent((event) => {
-      if (event.type === 'signal') void this.receive(event.from, JSON.parse(event.data) as Signal);
+      if (event.type === 'signal') this.receive(event.from, JSON.parse(event.data) as Signal);
     });
   }
 
@@ -65,14 +68,60 @@ export class VoiceChat {
     this.leave();
   }
 
-  async join(): Promise<void> {
-    if (this.snapshot.state !== 'off') return;
+  async toggleMicrophone(): Promise<void> {
+    const { state } = this.snapshot;
+    if (state === 'off') {
+      await this.openMicrophone();
+      await this.connect();
+      return;
+    }
+    if (!this.microphone) await this.openMicrophone();
+    this.setDeafened(false);
+    this.setMicrophoneEnabled(state !== 'live');
+  }
+
+  async toggleDeafen(): Promise<void> {
+    const { state } = this.snapshot;
+    if (state === 'off') {
+      await this.connect();
+      return;
+    }
+    if (state === 'deafened') {
+      this.setDeafened(false);
+      this.setMicrophoneEnabled(this.wasLiveBeforeDeafen);
+      return;
+    }
+    this.wasLiveBeforeDeafen = state === 'live';
+    this.setMicrophoneEnabled(false);
+    this.setDeafened(true);
+    this.setState('deafened');
+  }
+
+  private async openMicrophone(): Promise<void> {
     try {
-      this.microphone = await navigator.mediaDevices.getUserMedia({ audio: MICROPHONE });
-      this.microphoneMeter = this.createMeter(this.microphone);
+      const microphone = await navigator.mediaDevices.getUserMedia({ audio: MICROPHONE });
+      this.microphone = microphone;
+      this.microphoneMeter = this.createMeter(microphone);
+      this.hasMicProblem = false;
+      for (const { connection } of this.peers.values()) {
+        for (const track of microphone.getAudioTracks()) connection.addTrack(track, microphone);
+      }
     } catch (error) {
       console.warn('The microphone is not available', error);
+      this.hasMicProblem = true;
     }
+  }
+
+  private setMicrophoneEnabled(isEnabled: boolean): void {
+    for (const track of this.microphone?.getAudioTracks() ?? []) track.enabled = isEnabled;
+    this.setState(this.microphone && isEnabled ? 'live' : 'muted');
+  }
+
+  private setDeafened(isDeafened: boolean): void {
+    for (const { audio } of this.peers.values()) audio.muted = isDeafened;
+  }
+
+  private async connect(): Promise<void> {
     this.iceServers = await this.room.fetchIceServers().catch((error: unknown) => {
       console.warn('Voice chat continues without relay servers', error);
       return [];
@@ -83,18 +132,12 @@ export class VoiceChat {
     this.setState(this.microphone ? 'live' : 'muted');
   }
 
-  toggleMute(): void {
-    const track = this.microphone?.getAudioTracks()[0];
-    if (!track) return;
-    track.enabled = !track.enabled;
-    this.setState(track.enabled ? 'live' : 'muted');
-  }
-
   leave(): void {
     if (this.snapshot.state === 'off') return;
     this.microphone?.getTracks().forEach((track) => track.stop());
     this.microphone = null;
     this.microphoneMeter = null;
+    this.hasMicProblem = false;
     window.clearInterval(this.meterTimer);
     this.closePeers();
     gameAudio.setVoiceActive(false);
@@ -123,8 +166,7 @@ export class VoiceChat {
 
   private setState(state: VoiceState): void {
     const speaking = state === 'off' ? new Set<string>() : this.snapshot.speaking;
-    const hasMicProblem = state !== 'off' && !this.microphone;
-    this.publish({ state, hasMicProblem, speaking });
+    this.publish({ state, hasMicProblem: this.hasMicProblem, speaking });
     this.room.send({ type: 'voice', state });
   }
 
@@ -135,9 +177,11 @@ export class VoiceChat {
       audio: new Audio(),
       isMakingOffer: false,
       ignoresOffer: false,
+      pendingSignals: Promise.resolve(),
     };
     this.peers.set(id, peer);
     peer.audio.autoplay = true;
+    peer.audio.muted = this.snapshot.state === 'deafened';
 
     connection.onicecandidate = ({ candidate }) => {
       if (candidate) this.signal(id, { candidate: candidate.toJSON() });
@@ -167,11 +211,22 @@ export class VoiceChat {
     return peer;
   }
 
-  private async receive(from: string, { description, candidate }: Signal): Promise<void> {
+  private receive(from: string, signal: Signal): void {
     if (this.snapshot.state === 'off' || !this.view) return;
     const peer = this.peers.get(from) ?? this.openPeer(from);
-    const { connection } = peer;
     const isPolite = this.view.youId < from;
+    peer.pendingSignals = peer.pendingSignals
+      .then(() => this.applySignal(from, peer, isPolite, signal))
+      .catch((error: unknown) => console.warn('A voice signal could not be applied', error));
+  }
+
+  private async applySignal(
+    from: string,
+    peer: Peer,
+    isPolite: boolean,
+    { description, candidate }: Signal,
+  ): Promise<void> {
+    const { connection } = peer;
 
     if (candidate) {
       await connection.addIceCandidate(candidate).catch((error: unknown) => {

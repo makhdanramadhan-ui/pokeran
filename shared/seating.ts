@@ -2,7 +2,8 @@ import type { Difficulty } from './difficulty.ts';
 
 export const MAX_SEATS = 10;
 
-export type VoiceState = 'off' | 'muted' | 'live';
+export const VOICE_STATES = ['off', 'muted', 'deafened', 'live'] as const;
+export type VoiceState = (typeof VOICE_STATES)[number];
 
 export interface SeatedPlayer {
   id: string;

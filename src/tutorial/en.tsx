@@ -16,6 +16,8 @@ const TOOLS_STEP: TutorialStep = {
       items={[
         ['smile', 'Tease your opponents with emotes.'],
         ['mic', 'Turn on your mic and talk live.'],
+        ['headphones', 'Listen in, or mute everyone at once.'],
+        ['chat', "Can't talk? Type in the table chat."],
         ['share', 'Invite friends with the table link.'],
         ['sound', 'Adjust music, sound effects, and language.'],
         ['help', 'Reopen this tutorial at any time.'],

@@ -4,13 +4,14 @@ import { rankText } from '../../shared/cards.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
 import type { RoomView, SeatView } from '../../shared/protocol.ts';
 import { announce, announceEmote } from '../audio/announcer.ts';
+import { gameAudio } from '../audio/gameAudio.ts';
 import { scheduleEvents } from '../eventSchedule.ts';
 import { messages } from '../i18n/language.ts';
 import { playerName, playerNames, playerObject } from '../players.ts';
 import type { RoomConnection } from '../roomConnection.ts';
 import type { SceneLayout } from '../scene/CasinoScene.ts';
 import { clockwiseFromYou } from '../scene/layout.ts';
-import { BANNER_MS, EMOTE_MS } from '../timing.ts';
+import { BANNER_MS, CHAT_BUBBLE_MS, EMOTE_MS } from '../timing.ts';
 
 interface Banner {
   key: string;
@@ -93,35 +94,45 @@ export function EffectBanner({ connection }: { connection: RoomConnection }) {
   );
 }
 
-interface EmoteBubblesProps {
+interface SpeechBubblesProps {
   connection: RoomConnection;
   view: RoomView;
   layout: SceneLayout;
 }
 
-export function EmoteBubbles({ connection, view, layout }: EmoteBubblesProps) {
-  const [emotes, setEmotes] = useState<ReadonlyMap<string, { emote: EmoteId; key: number }>>(
-    new Map(),
-  );
+interface SpeechBubble {
+  key: number;
+  emote: EmoteId | null;
+  text: string;
+}
+
+export function SpeechBubbles({ connection, view, layout }: SpeechBubblesProps) {
+  const [bubbles, setBubbles] = useState<ReadonlyMap<string, SpeechBubble>>(new Map());
 
   useEffect(() => {
     const timers = new Set<number>();
-    const unsubscribe = connection.onEvent((message) => {
-      if (message.type !== 'emote') return;
-      const { playerId, emote } = message;
+
+    function show(playerId: string, emote: EmoteId | null, text: string) {
       const key = performance.now();
-      announceEmote(emote);
-      setEmotes((current) => new Map(current).set(playerId, { emote, key }));
-      timers.add(
-        window.setTimeout(() => {
-          setEmotes((current) => {
-            if (current.get(playerId)?.key !== key) return current;
-            const remaining = new Map(current);
-            remaining.delete(playerId);
-            return remaining;
-          });
-        }, EMOTE_MS),
-      );
+      setBubbles((current) => new Map(current).set(playerId, { key, emote, text }));
+      const hide = () =>
+        setBubbles((current) => {
+          if (current.get(playerId)?.key !== key) return current;
+          const remaining = new Map(current);
+          remaining.delete(playerId);
+          return remaining;
+        });
+      timers.add(window.setTimeout(hide, emote ? EMOTE_MS : CHAT_BUBBLE_MS));
+    }
+
+    const unsubscribe = connection.onEvent((event) => {
+      if (event.type === 'emote') {
+        announceEmote(event.emote);
+        show(event.playerId, event.emote, messages().emotes[event.emote]);
+      } else if (event.type === 'chat') {
+        gameAudio.play('uiPopup');
+        show(event.message.playerId, null, event.message.text);
+      }
     });
     return () => {
       unsubscribe();
@@ -130,17 +141,17 @@ export function EmoteBubbles({ connection, view, layout }: EmoteBubblesProps) {
   }, [connection]);
 
   return clockwiseFromYou<SeatView>(view).map(({ id }, index) => {
-    const shown = emotes.get(id);
+    const bubble = bubbles.get(id);
     const anchor = layout.seats[index];
-    if (!shown || !anchor) return null;
+    if (!bubble || !anchor) return null;
     return (
       <p
-        key={`${id}:${shown.key}`}
-        className="emote-bubble"
+        key={`${id}:${bubble.key}`}
+        className={`speech-bubble ${bubble.emote ? '' : 'chat-bubble'}`}
         style={{ left: `clamp(6rem, ${anchor.x}%, 100% - 6rem)`, top: `${anchor.y}%` }}
       >
-        <span aria-hidden="true">{EMOTES[shown.emote]}</span>
-        {messages().emotes[shown.emote]}
+        {bubble.emote && <span aria-hidden="true">{EMOTES[bubble.emote]}</span>}
+        <span className="speech-text">{bubble.text}</span>
       </p>
     );
   });

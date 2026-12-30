@@ -19,7 +19,8 @@ Chips are free and have no monetary value. There are no purchases, deposits, or 
 - 3D casino table with an animated dealer and players, built with three.js
 - Public and private tables. Private tables are listed too, but require a 4-character pass key
 - AI players that the table owner can add or remove at any time. Friends who join take over an AI seat
-- Peer-to-peer voice chat over WebRTC
+- Table chat with message bubbles above each player
+- Peer-to-peer voice chat over WebRTC, with mute, deafen, and listen-only modes
 - Emotes, music, and sound effects
 - Interactive tutorial for each game
 - Automatic reconnection to the same seat

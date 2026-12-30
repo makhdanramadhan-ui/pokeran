@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { RoomAccess, RoomView } from '../../shared/protocol.ts';
+import type { ChatMessage, RoomAccess, RoomView } from '../../shared/protocol.ts';
 import { DIFFICULTIES } from '../../shared/difficulty.ts';
 import { rulesText } from '../format.ts';
 import { messages } from '../i18n/language.ts';
@@ -11,8 +11,9 @@ import { ANSWER_MS, BANNER_MS } from '../timing.ts';
 import { VoiceChat } from '../voiceChat.ts';
 import { AiSeats } from './AiSeats.tsx';
 import { CasinoStage } from './CasinoStage.tsx';
+import { Chat } from './Chat.tsx';
 import { DialogButton } from './DialogButton.tsx';
-import { EffectBanner, EmoteBubbles } from './Effects.tsx';
+import { EffectBanner, SpeechBubbles } from './Effects.tsx';
 import { Icon } from './Icon.tsx';
 import { Leaderboard } from './Leaderboard.tsx';
 import { LeaveButton } from './LeaveButton.tsx';
@@ -30,6 +31,7 @@ export interface RoomProps<View extends RoomView> {
   revision: number;
   online: boolean;
   passkey: string | null;
+  chat: ChatMessage[];
   connection: RoomConnection;
 }
 
@@ -57,6 +59,7 @@ export function RoomShell({
   revision,
   online,
   passkey,
+  chat,
   connection,
   subtitle,
   dock,
@@ -70,6 +73,9 @@ export function RoomShell({
   const isYourTurn = view.turnId === view.youId;
   const canConfigure =
     access.hostId === view.youId && !(view.game === 'holdem' && view.roundRunning);
+  const aiSeats = access.hostId === view.youId && !access.isSolo && (
+    <AiSeats view={view} connection={connection} />
+  );
   const championDelayMs = championDelay(view);
   const leaderboard = <Leaderboard players={view.players} youId={view.youId} />;
 
@@ -148,6 +154,7 @@ export function RoomShell({
           trigger={<Icon name="trophy" />}
         >
           {leaderboard}
+          {aiSeats}
         </DialogButton>
         <SoundSettings />
         <TutorialButton game={view.game} opensOnFirstVisit />
@@ -166,7 +173,7 @@ export function RoomShell({
                 {t.dealerWarning}
               </p>
             )}
-            <EmoteBubbles connection={connection} view={view} layout={layout} />
+            <SpeechBubbles connection={connection} view={view} layout={layout} />
           </>
         )}
       </CasinoStage>
@@ -176,6 +183,7 @@ export function RoomShell({
       <aside className="leaderboard-panel">
         <h2>{t.leaderboard}</h2>
         {leaderboard}
+        {view.phase !== 'lobby' && aiSeats}
       </aside>
       {view.phase === 'champion' && (
         <div className="champion" role="status" style={{ animationDelay: `${championDelayMs}ms` }}>
@@ -194,13 +202,14 @@ export function RoomShell({
         <div className="dock-tools">
           <div className="stage-tool">
             <EmotePicker connection={connection} />
-            {access.hostId === view.youId && !access.isSolo && <AiSeats view={view} connection={connection} />}
+            {!access.isSolo && <Chat chat={chat} youId={view.youId} connection={connection} />}
           </div>
           {!access.isSolo && <VoiceControls voice={voice} />}
         </div>
         {view.phase === 'lobby' && (
           <div className="room-rules">
             <p>{rulesText(view)}</p>
+            {aiSeats}
             {canConfigure && (
               <TableSettings
                 key={JSON.stringify(view.settings)}

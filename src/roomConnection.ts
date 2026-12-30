@@ -1,6 +1,7 @@
 import {
   CLOSE_REJECTED,
   CLOSE_REPLACED,
+  type ChatMessage,
   type ClientMessage,
   type RejectedPasskey,
   type RejectReason,
@@ -16,6 +17,7 @@ import { clearToken, loadName, loadToken, saveToken } from './storage.ts';
 export type RoomEvent =
   | { type: 'game'; events: GameEvent[]; view: RoomView }
   | { type: 'emote'; playerId: string; emote: EmoteId }
+  | { type: 'chat'; message: ChatMessage }
   | { type: 'signal'; from: string; data: string };
 
 export type RoomSnapshot =
@@ -31,11 +33,13 @@ export type RoomSnapshot =
       revision: number;
       online: boolean;
       passkey: string | null;
+      chat: ChatMessage[];
     };
 
 const PING_INTERVAL_MS = 15_000;
 const PONG_TIMEOUT_MS = 5_000;
 const MAX_RETRY_MS = 8_000;
+const MAX_CHAT_MESSAGES = 100;
 
 function snapshotAfterRejection(reason: RejectReason): RoomSnapshot {
   switch (reason) {
@@ -64,6 +68,7 @@ export class RoomConnection {
   private pongTimer: number | undefined;
 
   private passkey: string | null;
+  private chat: ChatMessage[] = [];
 
   constructor(code: string, { autoJoin = false, passkey = null }: RoomEntry) {
     this.code = code;
@@ -148,7 +153,13 @@ export class RoomConnection {
       case 'joined':
         this.attempts = 0;
         this.passkey = message.passkey;
+        this.chat = message.chat;
         saveToken(this.code, message.token);
+        break;
+      case 'chat':
+        this.chat = [...this.chat, message.message].slice(-MAX_CHAT_MESSAGES);
+        if (this.snapshot.status === 'playing') this.update({ ...this.snapshot, chat: this.chat });
+        this.emit(message);
         break;
       case 'emote':
       case 'signal':
@@ -164,6 +175,7 @@ export class RoomConnection {
           revision: this.revision,
           online: true,
           passkey: this.passkey,
+          chat: this.chat,
         });
         const events = previous ? detectEvents(previous, message.view) : [];
         if (events.length > 0) this.emit({ type: 'game', events, view: message.view });

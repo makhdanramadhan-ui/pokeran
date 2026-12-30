@@ -16,6 +16,8 @@ const TOOLS_STEP: TutorialStep = {
       items={[
         ['smile', 'Ejek lawan pakai emote.'],
         ['mic', 'Nyalakan mic buat ngobrol langsung.'],
+        ['headphones', 'Dengerin obrolan, atau matiin suara semua orang.'],
+        ['chat', 'Nggak bisa ngomong? Ketik di chat meja.'],
         ['share', 'Ajak teman lewat link meja.'],
         ['sound', 'Atur musik, efek suara, dan bahasa.'],
         ['help', 'Buka tutorial ini lagi kapan saja.'],

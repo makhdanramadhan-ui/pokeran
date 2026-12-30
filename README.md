@@ -72,7 +72,7 @@ The AI plays for a disconnected player until they return or leave. A returning p
 
 ## AI opponents
 
-AI players run on the server and only use their own cards and information that is visible at the table.
+AI players run on the server and only use their own cards and information that is visible at the table. They take 5 seconds per turn, or less if the table's time limit is shorter.
 
 | Game | Easy | Medium | Hard |
 | --- | --- | --- | --- |

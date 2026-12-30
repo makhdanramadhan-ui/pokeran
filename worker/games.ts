@@ -70,11 +70,10 @@ export interface BoundGame {
 const STAND_IN_LEVEL: Difficulty = 'medium';
 const AWAY_TURN_MS = 2_000;
 const AUTO_PASS_MS = 1_200;
-const BOT_TURN_MS = { min: 900, max: 2_400 };
+const BOT_TURN_MS = 5_000;
 const WAITING_MS = 10_000;
 const RUNOUT_MS = 1_600;
 const RESULT_MS = 8_000;
-const HONESTY_BOT_TURN_MS = { min: 1_900, max: 2_900 };
 const HONESTY_CHAMPION_MS = 13_000;
 const ANSWER_DELAY_MS = 3_000;
 const CHAMPION_MS = 10_000;
@@ -109,15 +108,11 @@ export function bindGame(table: GameTable): BoundGame {
   }
 }
 
-const between = ({ min, max }: { min: number; max: number }) =>
-  Math.round(min + Math.random() * (max - min));
-
 const botLevelOf = (player: SeatedPlayer): Difficulty | null =>
   player.bot ?? (isPresent(player) ? null : STAND_IN_LEVEL);
 
-function thinkingTime({ settings }: GameTable, range: { min: number; max: number }): number {
-  return Math.min(settings.turnSeconds * 1_000, between(range));
-}
+const botTurnTime = ({ settings }: GameTable) =>
+  Math.min(settings.turnSeconds * 1_000, BOT_TURN_MS);
 
 function lookup<T extends SeatedPlayer>(players: T[], id: string): T {
   const player = players.find((candidate) => candidate.id === id);
@@ -158,7 +153,7 @@ function bindHoldem(table: Table): BoundGame {
           return CHAMPION_MS;
         case 'betting': {
           const player = table.players.find(({ id }) => id === table.turnId);
-          if (player?.bot) return thinkingTime(table, BOT_TURN_MS);
+          if (player?.bot) return botTurnTime(table);
           const limit = table.settings.turnSeconds * 1_000;
           return player?.away ? Math.min(limit, AWAY_TURN_MS) : limit;
         }
@@ -204,7 +199,7 @@ function bindBanting(table: BantingTable): BoundGame {
       if (table.phase === 'lobby') return null;
       if (table.phase === 'champion') return CHAMPION_MS;
       const player = table.players.find(({ id }) => id === table.turnId);
-      if (!player || botLevelOf(player)) return thinkingTime(table, BOT_TURN_MS);
+      if (!player || botLevelOf(player)) return botTurnTime(table);
       const limit = table.settings.turnSeconds * 1_000;
       return canAnswer(table, player) ? limit : Math.min(limit, AUTO_PASS_MS);
     },
@@ -246,7 +241,7 @@ function bindHonesty(table: HonestyTable): BoundGame {
       if (table.pending) return ANSWER_DELAY_MS;
       const player = table.players.find(({ id }) => id === table.turnId);
       return !player || botLevelOf(player)
-        ? thinkingTime(table, HONESTY_BOT_TURN_MS)
+        ? botTurnTime(table)
         : table.settings.turnSeconds * 1_000;
     },
     view: (playerId, timer) => honestyView(table, lookup(table.players, playerId), timer),

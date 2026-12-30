@@ -18,7 +18,10 @@ function speak(text: string, { delayMs = 0, pitch = 1.1, rate = 1.1 } = {}): voi
   line.lang = voice.lang;
   line.pitch = pitch;
   line.rate = rate;
-  window.setTimeout(() => speechSynthesis.speak(line), delayMs);
+  window.setTimeout(() => {
+    line.volume = gameAudio.volumes.effects;
+    speechSynthesis.speak(line);
+  }, delayMs);
 }
 
 const pick = (lines: string[], name: string) =>
@@ -136,7 +139,7 @@ export function announce(event: GameEvent, view: RoomView, delayMs: number): voi
 
 export function announceEmote(emote: EmoteId): void {
   gameAudio.playEmote(emote);
-  speak(messages().emotes[emote], {
+  speak(messages().emotes[emote].toLowerCase(), {
     delayMs: EMOTE_VOICE_DELAY_MS,
     pitch: 0.9 + Math.random() * 0.6,
     rate: 1.15,

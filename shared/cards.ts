@@ -27,6 +27,7 @@ export interface HandLabel {
 
 export interface HandRank extends HandLabel {
   cards: Card[];
+  strength: Rank[];
   score: number;
 }
 
@@ -95,6 +96,7 @@ export function evaluateHand(cards: Card[]): HandRank {
     name: HAND_NAMES[category] as HandName,
     ranks: values.map(rankAt),
     cards: made,
+    strength: tiebreakers.map(rankAt),
     score: scoreOf(category, tiebreakers),
   });
 
@@ -156,6 +158,8 @@ export interface OwnHand extends HandLabel {
 
 export interface WinningHand {
   label: HandLabel | null;
+  isBoardHand: boolean;
+  kicker: Rank | null;
   cards: Card[];
 }
 
@@ -186,17 +190,34 @@ export function ownHand(hole: Card[], board: Card[]): OwnHand {
   const actual = evaluateHand([...hole, ...board]);
   if (!isMadeByBoard(actual, board)) return { ...actual, strongerBoardHand: null };
   const own = handWithoutBoardPairs(hole, board);
-  const isBoardWorthNaming =
-    actual.name !== own.name &&
-    HAND_NAMES.indexOf(actual.name) >= HAND_NAMES.indexOf('Two Pair');
-  return { ...own, strongerBoardHand: isBoardWorthNaming ? actual : null };
+  return { ...own, strongerBoardHand: actual.name === own.name ? null : actual };
 }
 
-export function winningHand(hole: Card[], board: Card[]): WinningHand {
+function decidingKicker(hand: HandRank, rivals: HandRank[]): Rank | undefined {
+  const [runnerUp] = rivals
+    .filter(({ score }) => score < hand.score)
+    .sort((a, b) => b.score - a.score);
+  const isSameHand =
+    runnerUp?.name === hand.name && runnerUp.ranks.join() === hand.ranks.join();
+  return isSameHand
+    ? hand.strength.find((rank, index) => rank !== runnerUp.strength[index])
+    : undefined;
+}
+
+export function winningHand(hole: Card[], board: Card[], rivals: HandRank[]): WinningHand {
   const best = evaluateHand([...hole, ...board]);
   const { name, ranks, cards } = best;
-  if (!isMadeByBoard(best, board)) return { label: { name, ranks }, cards };
-  if (best.score === evaluateHand(board).score) return { label: null, cards };
-  const kicker = highestOf(hole);
-  return { label: { name: 'High Card', ranks: [rankOf(kicker)] }, cards: [...cards, kicker] };
+  const isBoardHand = isMadeByBoard(best, board);
+  if (best.score === evaluateHand(board).score) {
+    return { label: null, isBoardHand, kicker: null, cards };
+  }
+  const kicker =
+    decidingKicker(best, rivals) ?? (isBoardHand ? rankOf(highestOf(hole)) : null);
+  const kickerCards = hole.filter((card) => rankOf(card) === kicker && !cards.includes(card));
+  return {
+    label: { name, ranks },
+    isBoardHand,
+    kicker,
+    cards: [...cards, ...kickerCards.slice(0, 1)],
+  };
 }

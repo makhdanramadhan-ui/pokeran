@@ -64,6 +64,7 @@ export function SeatFrame({
         </p>
         {isTurn && view.timer && <TurnTimer key={revision} timer={view.timer} />}
       </div>
+      {player.bot && <span className="ai-tag">AI</span>}
       {marker}
       {isTurn && view.timer ? (
         <p className="badge badge-turn">

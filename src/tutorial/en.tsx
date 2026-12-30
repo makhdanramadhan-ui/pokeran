@@ -85,7 +85,7 @@ const HOLDEM_STEPS: TutorialStep[] = [
           <li><strong>River.</strong> The 5th card is revealed, then the final bets.</li>
           <li><strong>Showdown.</strong> Remaining players show their cards. The best hand wins.</li>
         </ol>
-        <p>If everyone else folds, you win without showing your cards.</p>
+        <p>If everyone else folds, you win. Your cards are still shown for 5 seconds, so a bluff will be exposed.</p>
       </>
     ),
   },
@@ -122,6 +122,10 @@ const HOLDEM_STEPS: TutorialStep[] = [
           Those two 5s <strong>belong to the board</strong> and count for everyone, so they are not
           your pair. You still have <strong>High Card J</strong>. You only get One Pair if an 8 or a
           J is revealed.
+        </p>
+        <p>
+          Equal hands? The <strong>kicker</strong>, the next highest card, decides. If all five cards are
+          equal, the pot is split.
         </p>
         <p>The cards that make your hand always have a gold outline.</p>
       </>
@@ -260,7 +264,7 @@ const BANTING_STEPS: TutorialStep[] = [
             ['trophy', <><strong>Play</strong> lights up when your selection is valid.</>],
           ]}
         />
-        <p>If you lose your connection, the AI plays your cards until you return.</p>
+        <p>If you lose your connection, the AI plays your cards. Return within 20 seconds or you are removed.</p>
       </>
     ),
   },

@@ -212,3 +212,18 @@ test('stronger bots win more often', () => {
   assert.ok(winsOf('medium', 'easy') > 0.55);
   assert.ok(winsOf('hard', 'medium') > 0.55);
 });
+
+test('a newcomer waits one lap, then continues with the cards of a bot', () => {
+  const table = tableWith('2s 2h 2d 2c 3s 3h', 'Jh Kc', 'Qs 9h', '8d 7c');
+  seat(table, 1).bot = 'easy';
+  addHonestyPlayer(table, { id: 'friend', token: '', name: 'friend', takesBotSeat: true });
+  ask(table, seat(table, 0), 'p1', 'Js');
+  ask(table, seat(table, 1), 'p2', 'Qd');
+  assert.ok(table.players.some(({ id }) => id === 'p1'));
+  ask(table, seat(table, 2), 'p0', '8s');
+  assert.equal(table.turnId, 'p0');
+  assert.deepEqual(table.players.map(({ id }) => id), ['p0', 'friend', 'p2']);
+  const friend = table.players.find(({ id }) => id === 'friend') as HonestyPlayer;
+  assert.ok(friend.isPlaying && friend.hand.includes('Qs'));
+  assert.equal(table.questions[1]?.playerId, 'friend');
+});

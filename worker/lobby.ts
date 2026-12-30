@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { GAMES } from '../shared/games.ts';
 import type { RoomSummary } from '../shared/protocol.ts';
 import type { Env } from './room.ts';
 
@@ -34,7 +35,8 @@ export class Lobby extends DurableObject<Env> {
         MAX_LISTED_ROOMS,
       )
       .toArray()
-      .map(({ summary }) => ({ botCount: 0, ...(JSON.parse(summary) as object) }) as RoomSummary);
+      .map(({ summary }) => JSON.parse(summary) as RoomSummary)
+      .map((summary) => ({ ...summary, capacity: summary.capacity ?? GAMES[summary.game].capacity }));
   }
 
   private recheckStaleRooms(): void {

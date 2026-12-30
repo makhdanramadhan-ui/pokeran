@@ -40,10 +40,17 @@ export interface AudioSettings {
 
 const SETTINGS_KEY = 'pokeran:audio';
 const TRACKS = ['music-1', 'music-2', 'music-3'];
-const MUSIC_VOLUME = 0.32;
-const MUSIC_VOLUME_DURING_VOICE = 0.1;
+const VOLUMES = {
+  off: { music: 0.32, effects: 0.8 },
+  connected: { music: 0.1, effects: 0.4 },
+  speaking: { music: 0.03, effects: 0.06 },
+} as const;
 const MUSIC_VOLUME_DURING_EFFECT = 0.08;
 const DUCK_SECONDS = 4;
+const LOWER_SECONDS = 0.04;
+const RESTORE_SECONDS = 0.35;
+
+export type VoiceActivity = keyof typeof VOLUMES;
 
 function loadSettings(): AudioSettings {
   const saved = localStorage.getItem(SETTINGS_KEY);
@@ -56,9 +63,10 @@ class GameAudio {
   private readonly buffers = new Map<string, Promise<AudioBuffer>>();
   private readonly music = new Audio();
   private context: AudioContext | null = null;
+  private effectsGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private trackIndex = Math.floor(Math.random() * TRACKS.length);
-  private isVoiceActive = false;
+  private voiceActivity: VoiceActivity = 'off';
 
   constructor() {
     this.music.preload = 'none';
@@ -84,13 +92,30 @@ class GameAudio {
     for (const listener of this.listeners) listener();
   }
 
-  setVoiceActive(isActive: boolean): void {
-    this.isVoiceActive = isActive;
-    this.fadeMusicTo(this.restingVolume, 0);
+  setVoiceActivity(activity: VoiceActivity): void {
+    if (activity === this.voiceActivity) return;
+    this.voiceActivity = activity;
+    const isSpeaking = activity === 'speaking';
+    if (isSpeaking) window.speechSynthesis?.cancel();
+    const fadeSeconds = isSpeaking ? LOWER_SECONDS : RESTORE_SECONDS;
+    this.fadeMusicTo(this.volumes.music, 0, fadeSeconds);
+    if (this.context && this.effectsGain) {
+      const { currentTime } = this.context;
+      this.effectsGain.gain.setTargetAtTime(this.volumes.effects, currentTime, fadeSeconds);
+    }
+  }
+
+  get volumes(): (typeof VOLUMES)[VoiceActivity] {
+    return VOLUMES[this.voiceActivity];
   }
 
   getContext(): AudioContext {
-    this.context ??= new AudioContext();
+    if (!this.context) {
+      this.context = new AudioContext();
+      this.effectsGain = this.context.createGain();
+      this.effectsGain.gain.value = this.volumes.effects;
+      this.effectsGain.connect(this.context.destination);
+    }
     return this.context;
   }
 
@@ -111,33 +136,29 @@ class GameAudio {
   }
 
   private playFile(file: string, delayMs: number, volume: number): void {
-    const { context } = this;
-    if (!context || context.state !== 'running' || !this.settings.effects) return;
+    const { context, effectsGain } = this;
+    if (!context || !effectsGain || context.state !== 'running' || !this.settings.effects) return;
     const startsAt = context.currentTime + delayMs / 1000;
     void this.load(file).then((buffer) => {
       const source = context.createBufferSource();
       const gain = context.createGain();
       gain.gain.value = volume;
       source.buffer = buffer;
-      source.connect(gain).connect(context.destination);
+      source.connect(gain).connect(effectsGain);
       source.start(Math.max(startsAt, context.currentTime));
     });
   }
 
   duckMusic(): void {
-    this.fadeMusicTo(MUSIC_VOLUME_DURING_EFFECT, 0);
-    this.fadeMusicTo(this.restingVolume, DUCK_SECONDS);
+    this.fadeMusicTo(Math.min(MUSIC_VOLUME_DURING_EFFECT, this.volumes.music), 0);
+    this.fadeMusicTo(this.volumes.music, DUCK_SECONDS);
   }
 
-  private get restingVolume(): number {
-    return this.isVoiceActive ? MUSIC_VOLUME_DURING_VOICE : MUSIC_VOLUME;
-  }
-
-  private fadeMusicTo(volume: number, afterSeconds: number): void {
+  private fadeMusicTo(volume: number, afterSeconds: number, fadeSeconds = 0.25): void {
     if (!this.context || !this.musicGain) return;
     const startsAt = this.context.currentTime + afterSeconds;
     if (afterSeconds === 0) this.musicGain.gain.cancelScheduledValues(startsAt);
-    this.musicGain.gain.setTargetAtTime(volume, startsAt, 0.25);
+    this.musicGain.gain.setTargetAtTime(volume, startsAt, fadeSeconds);
   }
 
   private unlock(): void {
@@ -147,7 +168,7 @@ class GameAudio {
     if (!isFirstUnlock) return;
 
     this.musicGain = context.createGain();
-    this.musicGain.gain.value = this.restingVolume;
+    this.musicGain.gain.value = this.volumes.music;
     context.createMediaElementSource(this.music).connect(this.musicGain).connect(context.destination);
     this.music.src = `/audio/${TRACKS[this.trackIndex]}.mp3`;
     this.syncMusic();

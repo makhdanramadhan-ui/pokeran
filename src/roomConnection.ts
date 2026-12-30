@@ -24,8 +24,9 @@ export type RoomSnapshot =
   | { status: 'needs_name' }
   | { status: 'connecting' }
   | { status: 'needs_passkey'; problem: RejectedPasskey }
-  | { status: 'rejected'; reason: Exclude<RejectReason, 'session_expired' | RejectedPasskey> }
+  | { status: 'rejected'; reason: Exclude<RejectReason, 'session_expired' | 'removed' | RejectedPasskey> }
   | { status: 'replaced' }
+  | { status: 'removed' }
   | {
       status: 'playing';
       view: RoomView;
@@ -45,6 +46,8 @@ function snapshotAfterRejection(reason: RejectReason): RoomSnapshot {
   switch (reason) {
     case 'session_expired':
       return { status: 'needs_name' };
+    case 'removed':
+      return { status: 'removed' };
     case 'passkey_required':
     case 'passkey_wrong':
     case 'passkey_locked':

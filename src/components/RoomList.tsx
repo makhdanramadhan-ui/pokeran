@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { RoomSummary } from '../../shared/protocol.ts';
-import { GAMES, type GameId } from '../../shared/games.ts';
+import type { GameId } from '../../shared/games.ts';
 import { messages } from '../i18n/language.ts';
 import { Icon } from './Icon.tsx';
 
@@ -80,8 +80,7 @@ export function RoomList({ game, onJoin }: RoomListProps) {
 
 function RoomRow({ room, onJoin }: { room: RoomSummary; onJoin: (code: string) => void }) {
   const { people, rooms: t } = messages();
-  const { capacity } = GAMES[room.game];
-  const isFull = room.players.length >= capacity;
+  const isFull = room.players.length >= room.capacity;
   return (
     <li className="room-row">
       <div className="room-row-info">
@@ -90,7 +89,7 @@ function RoomRow({ room, onJoin }: { room: RoomSummary; onJoin: (code: string) =
             {room.code}
             {room.isPrivate && <Icon name="lock" label={t.privateLabel} />}
           </strong>
-          <span>{people(`${room.players.length}/${capacity}`)}
+          <span>{people(`${room.players.length}/${room.capacity}`)}
             {room.botCount > 0 && ` + ${room.botCount} AI`}</span>
         </p>
         <p className="room-row-players">{room.players.join(', ')}</p>

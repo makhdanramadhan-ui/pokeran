@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { RoomView } from '../../shared/protocol.ts';
+import { seatsTaken } from '../../shared/seating.ts';
 import type { GameSetup } from '../../shared/settings.ts';
 import { closeDialog } from '../dialogs.ts';
 import { messages } from '../i18n/language.ts';
@@ -25,7 +26,7 @@ export function TableSettings({ view, connection }: TableSettingsProps) {
       trigger={t.button}
     >
       <div className="dialog-form">
-        <SettingsFields setup={setup} onChange={setSetup} />
+        <SettingsFields setup={setup} seatedCount={seatsTaken(view.players)} onChange={setSetup} />
         <button
           type="button"
           className="button button-primary"

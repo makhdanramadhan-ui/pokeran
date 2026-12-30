@@ -2,6 +2,7 @@ import { MAX_PLAYERS_WITH_CHOSEN_HAND } from '../../shared/honesty.ts';
 import {
   BANTING_HAND_SIZES,
   HONESTY_HAND_SIZES,
+  PLAYER_LIMITS,
   STARTING_CHIPS,
   TURN_SECONDS,
   type BantingSettings,
@@ -17,14 +18,36 @@ import { RangeField } from './RangeField.tsx';
 interface SettingsFieldsProps {
   setup: GameSetup;
   playerCount?: number;
+  seatedCount?: number;
   onChange: (setup: GameSetup) => void;
 }
 
-export function SettingsFields({ setup, playerCount, onChange }: SettingsFieldsProps) {
-  const t = messages().setup;
+export function SettingsFields({
+  setup,
+  playerCount,
+  seatedCount = 0,
+  onChange,
+}: SettingsFieldsProps) {
+  const { people, setup: t } = messages();
   const { turnSeconds } = setup.settings;
+  const isOnline = playerCount === undefined;
   return (
     <>
+      {isOnline && setup.game === 'banting' && <p className="choices-detail">{t.fourPlayers}</p>}
+      {isOnline && setup.game !== 'banting' && (
+        <RangeField
+          label={t.playerLimit}
+          value={setup.settings.playerLimit}
+          valueText={people(setup.settings.playerLimit)}
+          limits={{
+            ...PLAYER_LIMITS[setup.game],
+            min: Math.max(PLAYER_LIMITS[setup.game].min, seatedCount),
+          }}
+          onChange={(playerLimit) =>
+            onChange({ ...setup, settings: { ...setup.settings, playerLimit } } as GameSetup)
+          }
+        />
+      )}
       <RangeField
         label={t.turnTime}
         value={turnSeconds}
@@ -49,7 +72,7 @@ export function SettingsFields({ setup, playerCount, onChange }: SettingsFieldsP
       {setup.game === 'honesty' && (
         <HonestyFields
           settings={setup.settings}
-          isCrowded={playerCount !== undefined && playerCount > MAX_PLAYERS_WITH_CHOSEN_HAND}
+          isCrowded={(playerCount ?? 0) > MAX_PLAYERS_WITH_CHOSEN_HAND}
           onChange={(settings) => onChange({ game: 'honesty', settings })}
         />
       )}

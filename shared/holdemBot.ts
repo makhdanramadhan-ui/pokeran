@@ -19,7 +19,7 @@ const STYLES: Record<Difficulty, Style> = {
     foldMargin: -0.15,
     raiseStrength: 0.6,
     raiseChance: 0.2,
-    bluffChance: 0.04,
+    bluffChance: 0.06,
     respectForBets: 0,
   },
   medium: {
@@ -28,7 +28,7 @@ const STYLES: Record<Difficulty, Style> = {
     foldMargin: 0,
     raiseStrength: 0.66,
     raiseChance: 0.55,
-    bluffChance: 0.02,
+    bluffChance: 0.14,
     respectForBets: 0.1,
   },
   hard: {
@@ -37,7 +37,7 @@ const STYLES: Record<Difficulty, Style> = {
     foldMargin: 0.02,
     raiseStrength: 0.6,
     raiseChance: 0.85,
-    bluffChance: 0.07,
+    bluffChance: 0.24,
     respectForBets: 0.22,
   },
 };
@@ -106,11 +106,13 @@ export function chooseHoldemAction(
 
   const headsUpStrength = Math.max(0, equity) ** (1 / Math.max(1, Math.log2(opponents + 1)));
   const isStrong = headsUpStrength > style.raiseStrength + pressure * 0.12;
-  const isBluffing = toCall <= table.bigBlind && random() < style.bluffChance;
+  const foldChance = (1 - pressure) / Math.sqrt(opponents);
+  const isBluffing = !isStrong && random() < style.bluffChance * foldChance;
   if (raise && ((isStrong && random() < style.raiseChance) || isBluffing)) {
-    const portion = 0.45 + random() * 0.45 + (isStrong ? headsUpStrength - 0.5 : 0);
+    const portion = 0.45 + random() * 0.55;
     const target = Math.round(table.currentBet + (pot + toCall) * portion);
-    const isCommitted = target - player.bet > player.chips * 0.6 && headsUpStrength > 0.72;
+    const isCommitted =
+      target - player.bet > player.chips * 0.6 && (isBluffing || headsUpStrength > 0.72);
     return {
       kind: 'raise',
       to: isCommitted ? raise.max : Math.min(raise.max, Math.max(raise.min, target)),

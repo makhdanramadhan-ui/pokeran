@@ -164,6 +164,12 @@
   white-space: nowrap;
 }
 
+.leaderboard .icon {
+  align-self: center;
+  width: 1.1em;
+  height: 1.1em;
+}
+
 .seat-chips .icon {
   width: 0.85em;
   height: 0.85em;
@@ -296,6 +302,21 @@
   z-index: 1;
   top: -0.45rem;
   right: -0.35rem;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.ai-tag {
+  position: absolute;
+  z-index: 1;
+  top: -0.62rem;
+  left: -0.5rem;
+  padding: 0 0.25rem;
+  border-radius: 5px;
+  background: #8fd3ff;
+  color: var(--ink);
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 0.9rem;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
 }
 
@@ -882,6 +903,8 @@
   display: grid;
   grid-template-columns: repeat(2, auto);
   gap: 0.35rem;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
   padding: 0.5rem;
   border: 2px solid var(--gold-deep);
   border-radius: 14px;
@@ -1203,6 +1226,19 @@
 }
 
 @media (max-width: 480px) {
+  .emote-picker button {
+    gap: 0.3rem;
+    padding: 0.2rem 0.4rem;
+    font-size: 0.8rem;
+    line-height: 1.15;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .emote-picker span {
+    font-size: 1.2rem;
+  }
+
   .invite span {
     display: none;
   }

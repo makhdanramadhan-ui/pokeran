@@ -443,7 +443,7 @@ export class CasinoScene {
     }
     for (const { id, seat } of players) {
       if (this.actors.has(id)) continue;
-      const actor = new Actor(PLAYER_MODELS[seat] as string, true);
+      const actor = new Actor(PLAYER_MODELS[seat % PLAYER_MODELS.length] as string, true);
       this.actors.set(id, actor);
       this.scene.add(actor.root);
     }
@@ -526,7 +526,7 @@ export class CasinoScene {
       }
     }
 
-    const isRevealed = view.phase === 'runout' || view.winners.some(({ hand }) => hand);
+    const isRevealed = view.phase === 'runout' || view.phase === 'result';
     if (!isRevealed || !player.cards) return;
     actor.cards.forEach((card, slot) => {
       const face = player.cards?.[slot];

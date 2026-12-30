@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { DIFFICULTIES, type Difficulty } from '../../shared/difficulty.ts';
-import { GAMES } from '../../shared/games.ts';
 import type { RoomView, SeatView } from '../../shared/protocol.ts';
+import { seatsTaken } from '../../shared/seating.ts';
+import { seatLimit } from '../../shared/settings.ts';
 import { messages } from '../i18n/language.ts';
 import type { RoomConnection } from '../roomConnection.ts';
 import { ChoiceGroup } from './ChoiceGroup.tsx';
@@ -17,8 +18,9 @@ export function AiSeats({ view, connection }: AiSeatsProps) {
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const { aiSeats: t, difficulties, setup } = messages();
   const players: SeatView[] = view.players;
-  const { capacity } = GAMES[view.game];
-  const isFull = players.length >= capacity;
+  const taken = seatsTaken(players);
+  const limit = seatLimit(view);
+  const isFull = taken >= limit;
 
   return (
     <DialogButton
@@ -46,7 +48,7 @@ export function AiSeats({ view, connection }: AiSeatsProps) {
           disabled={isFull}
           onClick={() => connection.send({ type: 'addBot', difficulty })}
         >
-          {isFull ? t.full : t.add(players.length, capacity)}
+          {isFull ? t.full : t.add(taken, limit)}
         </button>
         <ul>
           {players.map(

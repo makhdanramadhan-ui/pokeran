@@ -18,20 +18,22 @@ Chips are free and have no monetary value. There are no purchases, deposits, or 
 
 - 3D casino table with an animated dealer and players, built with three.js
 - Public and private tables. Private tables are listed too, but require a 4-character pass key
-- AI players that the table owner can add or remove at any time. Friends who join take over an AI seat
+- AI players that the table owner can add or remove at any time, marked with a robot icon. Friends who join replace one of them
 - Table chat with message bubbles above each player
-- Peer-to-peer voice chat over WebRTC, with mute, deafen, and listen-only modes
+- Peer-to-peer voice chat over WebRTC, with mute, deafen, and listen-only modes. Music and sound effects are lowered while a friend is speaking
 - Emotes, music, and sound effects
 - Interactive tutorial for each game
-- Automatic reconnection to the same seat
+- Automatic reconnection to the same seat within 20 seconds
 - Installable as an app (PWA)
 
 ## Tables
 
 - The person who creates a table owns it. Only the owner can start the game and manage AI players. If the owner disconnects, another connected player takes over until they return.
-- The owner chooses the time per turn, from 1 to 20 seconds, and can change the table settings until the game starts.
+- The owner chooses the time per turn, from 1 to 20 seconds, and the number of players, up to the limit of the game. The settings can be changed until the game starts.
 - Rounds continue without a limit. The winner of each round earns 1 point on the table leaderboard.
-- When a person joins a table that has AI players, they replace one of them and continue with its cards or chips.
+- When a person joins a table that has AI players, they watch first and then replace one of them. In Hold'em this happens on the next hand, in Poker when the current trick ends, and in Honesty Cards after the turn has gone around once.
+- In Poker and Honesty Cards the newcomer continues with the cards of the AI player. In Hold'em they take over its chips, but never more than the starting chips of the table.
+- Players who are offline for more than 20 seconds are removed from online tables. They can join again if a seat is open. Tables against the AI pause instead.
 - After five wrong pass keys, further attempts are blocked for one minute.
 - Empty tables are deleted after about six hours.
 
@@ -40,8 +42,9 @@ Chips are free and have no monetary value. There are no purchases, deposits, or 
 ### Texas Hold'em
 
 - Every round starts with the same number of chips, from 500 to 10,000 as chosen by the owner.
-- Each player receives two cards, and the dealer reveals five shared cards. The best five-card hand wins.
+- Each player receives two cards, and the dealer reveals five shared cards. The best five-card hand wins, equal hands are decided by the next highest card (the kicker), and identical hands split the pot.
 - A player without chips is out until the next round. The last player with chips wins the round.
+- Hands are shown for at least 5 seconds after a showdown. A player who wins because everyone else folded also shows their cards for 5 seconds.
 - Blinds start at 10/20 and increase every 8 hands.
 - When time runs out, the player checks or folds. After two timeouts in a row they are marked as away.
 - Players who are offline or away are skipped and lose 100 chips per hand. They rejoin on the next hand after returning.
@@ -68,7 +71,7 @@ Chips are free and have no monetary value. There are no purchases, deposits, or 
 
 ### Disconnections in Poker and Honesty Cards
 
-The AI plays for a disconnected player until they return or leave. A returning player continues with the cards that remain. If a player leaves a Poker game for good, an AI player keeps the seat so that the table still has four players.
+The AI plays for a disconnected player until they return or are removed. A returning player continues with the cards that remain. If a player leaves a Poker game for good, an AI player keeps the seat so that the table still has four players.
 
 ## AI opponents
 
@@ -76,7 +79,7 @@ AI players run on the server and only use their own cards and information that i
 
 | Game | Easy | Medium | Hard |
 | --- | --- | --- | --- |
-| Texas Hold'em | Often misjudges its odds | Estimates its odds by simulation | Weighs the price of each bet and sometimes bluffs |
+| Texas Hold'em | Often misjudges its odds and rarely bluffs | Estimates its odds by simulation and bluffs at times | Weighs the price of each bet and bluffs often |
 | Poker | Plays any legal combination | Plays the lowest legal combination | Plans the rest of its hand |
 | Honesty Cards | Mostly guesses | Remembers the last 10 questions | Remembers every question |
 

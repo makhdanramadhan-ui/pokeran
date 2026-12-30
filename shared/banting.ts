@@ -1,7 +1,7 @@
 import { rankOf, suitOf, type Card, type Rank } from './cards.ts';
 import { GAMES } from './games.ts';
 import { DEFAULT_SETUPS, type BantingSettings } from './settings.ts';
-import { clockwise, isPresent, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
+import { clockwise, isPresent, seatNewcomers, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
 
 export const MAX_HAND_SIZE = 13;
 export const MAX_BANTING_TIMEOUTS = 2;
@@ -193,12 +193,22 @@ export function suggestPlay(
 }
 
 export function addBantingPlayer(table: BantingTable, identity: Identity): BantingPlayer | null {
-  const seated = takeSeat(table.players, GAMES.banting.capacity, identity);
+  const seated = takeSeat(table.players, identity);
   if (!seated) return null;
   const player: BantingPlayer = { ...seated, hand: [], status: 'idle', lastMove: null };
   table.players.push(player);
   table.players.sort((a, b) => a.seat - b.seat);
+  if (table.phase === 'lobby') seatWaitingPlayers(table);
   return player;
+}
+
+function seatWaitingPlayers(table: BantingTable): void {
+  seatNewcomers(table, {
+    canReplace: (bot) => table.phase !== 'playing' || isStillIn(bot),
+    inherit(newcomer, { hand, status, lastMove }) {
+      Object.assign(newcomer, { hand, status, lastMove });
+    },
+  });
 }
 
 export function removeBantingPlayer(table: BantingTable, player: BantingPlayer): void {
@@ -223,6 +233,7 @@ export function startBantingRound(table: BantingTable, deck: Card[]): boolean {
   table.mustInclude = null;
   table.championId = null;
   table.lastEvent = null;
+  seatWaitingPlayers(table);
 
   const { minPlayers, minPresent } = GAMES.banting;
   const { players } = table;
@@ -337,6 +348,7 @@ function giveTurn(table: BantingTable, fromSeat: number): void {
   const contenders = clockwise(table.players, fromSeat).filter(isStillIn);
   const leader = contenders.find(({ id }) => id === ownerId) ?? contenders[0];
   if (leader) setTurn(table, leader);
+  seatWaitingPlayers(table);
 }
 
 function finishIfAlone(table: BantingTable): boolean {

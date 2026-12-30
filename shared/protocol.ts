@@ -64,13 +64,14 @@ export interface RoomSummary {
   game: GameId;
   players: string[];
   botCount: number;
+  capacity: number;
   playing: boolean;
   isPrivate: boolean;
   roundNumber: number;
 }
 
 export type RejectedPasskey = 'passkey_required' | 'passkey_wrong' | 'passkey_locked';
-export type RejectReason = 'not_found' | 'full' | 'session_expired' | RejectedPasskey;
+export type RejectReason = 'not_found' | 'full' | 'session_expired' | 'removed' | RejectedPasskey;
 
 export interface RoomAccess {
   hostId: string | null;
@@ -99,6 +100,7 @@ export interface SeatView {
   away: boolean;
   voice: VoiceState;
   bot: Difficulty | null;
+  takesBotSeat: boolean;
 }
 
 export interface HoldemPlayerView extends SeatView {
@@ -195,10 +197,11 @@ const seatView = (player: SeatedPlayer): SeatView => ({
   away: player.away,
   voice: player.voice,
   bot: player.bot,
+  takesBotSeat: player.takesBotSeat,
 });
 
 export function holdemView(table: Table, you: Player, timer: TimerView | null): HoldemView {
-  const revealAll = table.phase === 'runout' || table.showdown;
+  const revealAll = table.phase === 'runout' || table.phase === 'result';
   return {
     game: 'holdem',
     settings: table.settings,

@@ -1,10 +1,8 @@
-import { evaluateHand, winningHand, type Card, type WinningHand } from './cards.ts';
-import { GAMES } from './games.ts';
+import { evaluateHand, winningHand, type Card, type HandRank, type WinningHand } from './cards.ts';
 import { DEFAULT_SETUPS, type HoldemSettings } from './settings.ts';
-import { clockwise, isPresent, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
+import { clockwise, isPresent, seatNewcomers, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = GAMES.holdem.capacity;
 export const BIG_BLINDS = [20, 40, 60, 100, 200, 400, 800, 1600, 3200, 6400] as const;
 export const HANDS_PER_BLIND_LEVEL = 8;
 export const ABSENCE_PENALTY = 100;
@@ -129,7 +127,7 @@ export const potOf = (table: Table) =>
   table.players.reduce((total, player) => total + player.committed, 0);
 
 export function addPlayer(table: Table, identity: Identity): Player | null {
-  const seated = takeSeat(table.players, MAX_PLAYERS, identity);
+  const seated = takeSeat(table.players, identity);
   if (!seated) return null;
   const player: Player = {
     ...seated,
@@ -146,7 +144,18 @@ export function addPlayer(table: Table, identity: Identity): Player | null {
   };
   table.players.push(player);
   table.players.sort((a, b) => a.seat - b.seat);
+  if (table.phase === 'lobby' && !table.roundRunning) seatWaitingPlayers(table);
   return player;
+}
+
+function seatWaitingPlayers(table: Table): void {
+  seatNewcomers(table, {
+    canReplace: (bot) => !table.roundRunning || isAlive(bot),
+    inherit(newcomer, bot) {
+      newcomer.chips = Math.min(bot.chips, table.settings.startingChips);
+      newcomer.inRound = bot.inRound;
+    },
+  });
 }
 
 export function removePlayer(table: Table, player: Player): void {
@@ -188,6 +197,7 @@ function clearHand(table: Table): void {
 export function startNextHand(table: Table, deck: Card[]): boolean {
   if (isHandRunning(table)) return false;
   clearHand(table);
+  seatWaitingPlayers(table);
   if (!table.roundRunning && !startRound(table)) return false;
   if (!table.players.some((player) => isAlive(player) && isReady(player))) return false;
 
@@ -454,16 +464,16 @@ function buildPots(table: Table): { amount: number; eligible: Player[] }[] {
 
 function settle(table: Table, showdown: boolean): void {
   const winnings = new Map<Player, number>();
-  const scores = new Map(
+  const hands = new Map<Player, HandRank>(
     showdown
       ? table.players
           .filter(isContender)
-          .map((player) => [player, evaluateHand([...player.cards, ...table.board]).score] as const)
+          .map((player) => [player, evaluateHand([...player.cards, ...table.board])])
       : [],
   );
 
   for (const pot of buildPots(table)) {
-    const scoreOf = (player: Player) => scores.get(player) ?? 0;
+    const scoreOf = (player: Player) => hands.get(player)?.score ?? 0;
     const best = Math.max(...pot.eligible.map(scoreOf));
     const winners = clockwise(
       pot.eligible.filter((player) => scoreOf(player) === best),
@@ -481,7 +491,7 @@ function settle(table: Table, showdown: boolean): void {
   table.winners = [...winnings].map(([player, amount]) => ({
     playerId: player.id,
     amount,
-    hand: showdown ? winningHand(player.cards, table.board) : null,
+    hand: showdown ? winningHand(player.cards, table.board, [...hands.values()]) : null,
   }));
   table.phase = 'result';
   table.turnId = null;

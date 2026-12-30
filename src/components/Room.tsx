@@ -58,6 +58,16 @@ export function Room({ code }: { code: string }) {
           </button>
         </main>
       );
+    case 'removed':
+      return (
+        <main className="notice">
+          <h1>{t.removedTitle}</h1>
+          <p>{t.removedDetail}</p>
+          <button className="button button-primary" onClick={() => connection.connect()}>
+            {t.joinAgain}
+          </button>
+        </main>
+      );
     case 'rejected':
       return (
         <main className="notice">

@@ -1,6 +1,6 @@
 import type { TableSeats } from '../shared/protocol.ts';
 import type { VoiceState } from '../shared/seating.ts';
-import { gameAudio } from './audio/gameAudio.ts';
+import { gameAudio, type VoiceActivity } from './audio/gameAudio.ts';
 import type { RoomConnection } from './roomConnection.ts';
 
 export interface VoiceSnapshot {
@@ -128,7 +128,6 @@ export class VoiceChat {
     });
 
     this.meterTimer = window.setInterval(() => this.measure(), METER_INTERVAL_MS);
-    gameAudio.setVoiceActive(true);
     this.setState(this.microphone ? 'live' : 'muted');
   }
 
@@ -140,7 +139,6 @@ export class VoiceChat {
     this.hasMicProblem = false;
     window.clearInterval(this.meterTimer);
     this.closePeers();
-    gameAudio.setVoiceActive(false);
     this.setState('off');
   }
 
@@ -292,8 +290,16 @@ export class VoiceChat {
     this.publish({ ...this.snapshot, speaking });
   }
 
+  private get activity(): VoiceActivity {
+    const { state, speaking } = this.snapshot;
+    if (state === 'off') return 'off';
+    const isFriendSpeaking = [...speaking].some((id) => id !== this.view?.youId);
+    return isFriendSpeaking && state !== 'deafened' ? 'speaking' : 'connected';
+  }
+
   private publish(snapshot: VoiceSnapshot): void {
     this.snapshot = snapshot;
+    gameAudio.setVoiceActivity(this.activity);
     for (const listener of this.listeners) listener();
   }
 }

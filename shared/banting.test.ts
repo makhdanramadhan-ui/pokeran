@@ -150,7 +150,6 @@ test('the lowest dealt card starts and must be part of the first play', () => {
   for (const index of [0, 1, 2, 3]) {
     addBantingPlayer(table, { id: `p${index}`, token: '', name: '' });
   }
-  assert.equal(addBantingPlayer(table, { id: 'p4', token: '', name: '' }), null);
   startBantingRound(table, shuffledDeck());
   assert.equal(table.mustInclude, '3d');
   const starter = table.players.find(({ id }) => id === table.turnId) as BantingPlayer;
@@ -270,4 +269,22 @@ test('an answer must use as many cards as the lead', () => {
   assert.ok(!canBeat('5d 5h 5c 5s', '3d 3h'));
   assert.ok(!canBeat('9d 9h', '3d 3h 3c'));
   assert.ok(canBeat('5d 5h', '3d 3h'));
+});
+
+test('a newcomer waits until the trick ends, then continues with the cards of a bot', () => {
+  const table = tableWith('5d 9d', '6d Kd', '8d Td');
+  seat(table, 1).bot = 'easy';
+  addBantingPlayer(table, { id: 'friend', token: '', name: 'friend', takesBotSeat: true });
+  const isWaiting = () => table.players.some(({ takesBotSeat }) => takesBotSeat);
+  playCards(table, seat(table, 0), cards('5d'));
+  playCards(table, seat(table, 1), cards('Kd'));
+  pass(table, seat(table, 2));
+  assert.ok(isWaiting());
+  pass(table, seat(table, 0));
+  assert.equal(isWaiting(), false);
+  assert.equal(table.turnId, 'friend');
+  const friend = table.players.find(({ id }) => id === 'friend') as BantingPlayer;
+  assert.deepEqual(friend.hand, cards('6d'));
+  assert.ok(playCards(table, friend, cards('6d')));
+  assert.equal(table.championId, 'friend');
 });

@@ -1,7 +1,7 @@
 import { rankOf, RANKS, suitOf, SUITS, type Card, type Rank } from './cards.ts';
 import { GAMES } from './games.ts';
 import { DEFAULT_SETUPS, type HonestySettings } from './settings.ts';
-import { clockwise, isPresent, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
+import { clockwise, isPresent, seatNewcomers, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
 
 export const MAX_HONESTY_TIMEOUTS = 2;
 export const MAX_PLAYERS_WITH_CHOSEN_HAND = 6;
@@ -13,6 +13,7 @@ export interface HonestyPlayer extends SeatedPlayer {
   hand: Card[];
   sets: Rank[];
   newCard: Card | null;
+  turnsToWait: number;
 }
 
 export interface PendingQuestion {
@@ -80,12 +81,37 @@ export const askableTargets = (table: HonestyTable, player: HonestyPlayer) =>
   table.players.filter((other) => other !== player && other.isPlaying && other.hand.length > 0);
 
 export function addHonestyPlayer(table: HonestyTable, identity: Identity): HonestyPlayer | null {
-  const seated = takeSeat(table.players, GAMES.honesty.capacity, identity);
+  const seated = takeSeat(table.players, identity);
   if (!seated) return null;
-  const player = { ...seated, isPlaying: false, hand: [], sets: [], newCard: null };
+  const player: HonestyPlayer = {
+    ...seated,
+    isPlaying: false,
+    hand: [],
+    sets: [],
+    newCard: null,
+    turnsToWait: table.players.filter(({ isPlaying }) => isPlaying).length,
+  };
   table.players.push(player);
   table.players.sort((a, b) => a.seat - b.seat);
+  if (table.phase === 'lobby') seatWaitingPlayers(table);
   return player;
+}
+
+function seatWaitingPlayers(table: HonestyTable): void {
+  seatNewcomers(table, {
+    canReplace: (bot, { turnsToWait }) =>
+      table.phase !== 'playing' || (bot.isPlaying && turnsToWait <= 0),
+    inherit(newcomer, bot) {
+      const { isPlaying, hand, sets } = bot;
+      Object.assign(newcomer, { isPlaying, hand, sets });
+      const newId = (id: string) => (id === bot.id ? newcomer.id : id);
+      table.questions = table.questions.map((question) => ({
+        ...question,
+        playerId: newId(question.playerId),
+        targetId: newId(question.targetId),
+      }));
+    },
+  });
 }
 
 export function removeHonestyPlayer(
@@ -120,6 +146,7 @@ export function startHonestyRound(table: HonestyTable, deck: Card[]): boolean {
   table.championIds = [];
   table.pending = null;
   table.questions = [];
+  seatWaitingPlayers(table);
 
   const entrants = table.players;
   const { minPlayers, minPresent } = GAMES.honesty;
@@ -225,8 +252,12 @@ function giveTurn(table: HonestyTable, candidates: HonestyPlayer[]): void {
     if (!player.isPlaying) continue;
     if (player.hand.length === 0) drawCard(table, player);
     if (player.hand.length === 0 || askableTargets(table, player).length === 0) continue;
+    if (table.turnId !== player.id) {
+      for (const other of table.players) other.turnsToWait -= 1;
+    }
     table.turnId = player.id;
     table.turnCount += 1;
+    seatWaitingPlayers(table);
     return;
   }
   finishRound(

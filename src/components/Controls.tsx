@@ -60,6 +60,7 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
   const t = messages().holdem;
   const [amount, setAmount] = useState(raise?.min ?? 0);
   const potAfterCall = view.pot + toCall;
+  const step = raise && raise.max - raise.min > view.bigBlind ? view.bigBlind : 1;
   const callIsAllIn = view.players.find(({ id }) => id === view.youId)?.chips === toCall;
 
   const clamp = (value: number) =>
@@ -87,9 +88,11 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
               aria-label={t.amount}
               min={raise.min}
               max={raise.max}
-              step={raise.max - raise.min > view.bigBlind ? view.bigBlind : 1}
+              step={step}
               value={amount}
-              onChange={(event) => setAmount(event.target.valueAsNumber)}
+              onChange={({ target: { valueAsNumber } }) =>
+                setAmount(valueAsNumber + step > raise.max ? raise.max : valueAsNumber)
+              }
             />
             <button
               className="button button-small"

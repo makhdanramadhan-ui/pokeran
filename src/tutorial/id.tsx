@@ -85,7 +85,7 @@ const HOLDEM_STEPS: TutorialStep[] = [
           <li><strong>River.</strong> Buka kartu ke-5, taruhan terakhir.</li>
           <li><strong>Adu kartu.</strong> Yang masih bertahan buka kartu. Paling kuat ambil pot.</li>
         </ol>
-        <p>Kalau semua lawan fold, kamu langsung menang tanpa buka kartu.</p>
+        <p>Kalau semua lawan fold, kamu langsung menang. Kartu kamu tetap dibuka 5 detik, jadi gertakan kamu bakal ketahuan.</p>
       </>
     ),
   },
@@ -125,6 +125,10 @@ const HOLDEM_STEPS: TutorialStep[] = [
           Dua angka 5 itu <strong>punya bandar</strong> dan kepakai semua orang, jadi bukan pair
           kamu. Kamu masih <strong>High Card J</strong>. Baru jadi One Pair kalau di meja keluar 8
           atau J.
+        </p>
+        <p>
+          Susunannya sama kuat? Yang menang <strong>kicker</strong>, yaitu kartu tertinggi berikutnya.
+          Kalau lima kartunya sama semua, pot dibagi rata.
         </p>
         <p>Kartu yang membentuk susunan kamu selalu diberi garis emas.</p>
       </>
@@ -263,7 +267,7 @@ const BANTING_STEPS: TutorialStep[] = [
             ['trophy', <><strong>Keluarin</strong> nyala kalau pilihan kamu sah.</>],
           ]}
         />
-        <p>Kalau koneksi putus, AI mainin kartu kamu dulu. Begitu balik, kamu langsung lanjut.</p>
+        <p>Kalau koneksi putus, AI mainin kartu kamu dulu. Balik sebelum 20 detik ya, lewat dari itu kamu dikeluarin.</p>
       </>
     ),
   },

@@ -42,9 +42,10 @@ export function moveText(move: BantingMove): string {
 }
 
 export function rulesText(view: RoomView): string {
-  const { setup, cards } = messages();
+  const { setup, cards, people } = messages();
   const { turnSeconds } = view.settings;
   const rules = [`${setup.turnTime}: ${setup.seconds(turnSeconds)}`];
+  if (view.game !== 'banting') rules.unshift(`${setup.playerLimit}: ${people(view.settings.playerLimit)}`);
   switch (view.game) {
     case 'holdem':
       rules.push(`${setup.startingChips}: ${formatChips(view.settings.startingChips)}`);

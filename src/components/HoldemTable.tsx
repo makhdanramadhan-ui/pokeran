@@ -1,4 +1,4 @@
-import { ownHand } from '../../shared/cards.ts';
+import { ownHand, rankText } from '../../shared/cards.ts';
 import type { HoldemPlayerView, HoldemView } from '../../shared/protocol.ts';
 import type { Winner } from '../../shared/table.ts';
 import { formatChips, handText } from '../format.ts';
@@ -100,8 +100,13 @@ function statusText(view: HoldemView): string {
 function winnerText(view: HoldemView, { playerId, amount, hand }: Winner): string {
   const t = messages().holdem;
   const name = playerName(view, playerId);
-  if (hand && !hand.label) return t.potShared(name, formatChips(amount));
-  return t.potWon(name, formatChips(amount), hand?.label ? handText(hand.label) : null);
+  const chips = formatChips(amount);
+  if (!hand) return t.potWon(name, chips, null);
+  if (!hand.label) return t.potShared(name, chips);
+  const label = handText(hand.label);
+  const kicker = hand.kicker && rankText(hand.kicker);
+  if (hand.isBoardHand && kicker) return t.potWonByKicker(name, chips, kicker, label);
+  return t.potWon(name, chips, kicker ? t.withKicker(label, kicker) : label);
 }
 
 function TableStatus({ view, style }: { view: HoldemView; style: { left: string; top: string } }) {

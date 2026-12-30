@@ -30,17 +30,23 @@ test('a stronger board hand is reported separately', () => {
   const strongerOn = (hole: string, board: string) =>
     text(ownHand(cards(hole), cards(board)).strongerBoardHand);
   assert.equal(strongerOn('9d 9c', 'Qs Qh As Ac Js'), 'Two Pair A Q');
-  assert.equal(strongerOn('8d 7c', '2s 2h Qd Ac Js'), null);
+  assert.equal(strongerOn('8d 7c', '2s 2h Qd Ac Js'), 'One Pair 2');
+  assert.equal(strongerOn('8d 7c', '2s 5h Qd Ac Js'), null);
   assert.equal(strongerOn('Ac 9c', 'Qs Qh As 4c Js'), null);
 });
 
-test('the winner is explained by the card that decided it', () => {
-  const reason = (hole: string, board: string) => text(winningHand(cards(hole), cards(board)).label);
-  assert.equal(reason('8d 7c', '2s 8h Qd Ac Js'), 'One Pair 8');
-  assert.equal(reason('Kd 7c', '2s 2h Qd Ac Js'), 'High Card K');
-  assert.equal(reason('8d 7c', '2s 2h Qd Ac Js'), null);
-  assert.equal(reason('9d 9c', 'Qs Qh As Ac 5s'), 'High Card 9');
-  assert.equal(reason('8d 7c', 'Ts Js Qs Ks As'), null);
+test('the winner is explained by the hand and the kicker that decided it', () => {
+  const reason = (board: string, winner: string, ...losers: string[]) => {
+    const rivals = [winner, ...losers].map((hole) => evaluateHand(cards(`${hole} ${board}`)));
+    const { label, isBoardHand, kicker } = winningHand(cards(winner), cards(board), rivals);
+    return [text(label), kicker, isBoardHand];
+  };
+  assert.deepEqual(reason('2s 8h Qd Ac Js', '8d 7c', 'Kd 3c'), ['One Pair 8', null, false]);
+  assert.deepEqual(reason('2s 8h Qd 4c Js', '8d Ac', '8s Kc'), ['One Pair 8', 'A', false]);
+  assert.deepEqual(reason('2s 2h Qd Ac Js', 'Kd 7c', '9d 8c'), ['One Pair 2', 'K', true]);
+  assert.deepEqual(reason('2s 2h 5d 4c 3s', 'Kd 9c', 'Kc 8c'), ['One Pair 2', '9', true]);
+  assert.deepEqual(reason('Qs Qh As Ac 5s', '9d 9c', '8d 7c'), ['Two Pair A Q', '9', true]);
+  assert.deepEqual(reason('Ts Js Qs Ks As', '8d 7c', '9d 2c'), [null, null, true]);
 });
 
 test('random deals always credit a card the player holds', () => {

@@ -32,8 +32,8 @@ import {
   type RoomView,
   type TimerView,
 } from '../shared/protocol.ts';
-import { isPresent, type Identity, type SeatedPlayer } from '../shared/seating.ts';
-import { parseGameSetup, type GameSetup } from '../shared/settings.ts';
+import { isPresent, seatsTaken, type Identity, type SeatedPlayer } from '../shared/seating.ts';
+import { parseGameSetup, seatLimit, type GameSetup } from '../shared/settings.ts';
 import {
   act,
   actOnTimeout,
@@ -56,7 +56,7 @@ type MoveMessage = Extract<ClientMessage, { type: 'act' | 'play' | 'pass' | 'ask
 export interface BoundGame {
   seat(identity: Identity): SeatedPlayer | null;
   seated(): SeatedPlayer[];
-  isSpectating(player: SeatedPlayer): boolean;
+  canRemove(player: SeatedPlayer): boolean;
   remove(player: SeatedPlayer): void;
   start(): void;
   resume(player: SeatedPlayer): void;
@@ -73,7 +73,9 @@ const AUTO_PASS_MS = 1_200;
 const BOT_TURN_MS = 5_000;
 const WAITING_MS = 10_000;
 const RUNOUT_MS = 1_600;
-const RESULT_MS = 8_000;
+const FOLD_WIN_MS = 5_500;
+const SHOWDOWN_MS = 8_000;
+const ALL_IN_RESULT_MS = 11_000;
 const HONESTY_CHAMPION_MS = 13_000;
 const ANSWER_DELAY_MS = 3_000;
 const CHAMPION_MS = 10_000;
@@ -93,6 +95,7 @@ export function configure(table: GameTable, settings: unknown): void {
   const isRoundRunning = table.game === 'holdem' && table.roundRunning;
   const setup = parseGameSetup(table.game, settings);
   if (table.phase !== 'lobby' || isRoundRunning || !setup) return;
+  if (seatLimit(setup) < seatsTaken(table.players)) return;
   table.settings = setup.settings;
   if (table.game === 'holdem') changeStartingChips(table, table.settings.startingChips);
 }
@@ -120,12 +123,17 @@ function lookup<T extends SeatedPlayer>(players: T[], id: string): T {
   return player;
 }
 
+function resultTime(table: Table): number {
+  if (table.players.some(({ wentAllIn }) => wentAllIn)) return ALL_IN_RESULT_MS;
+  return table.showdown ? SHOWDOWN_MS : FOLD_WIN_MS;
+}
+
 function bindHoldem(table: Table): BoundGame {
   const find = ({ id }: SeatedPlayer): Player => lookup(table.players, id);
   return {
     seat: (identity) => addPlayer(table, identity),
     seated: () => table.players.filter(({ left }) => !left),
-    isSpectating: (player) => !isHandRunning(table) || find(player).status === 'idle',
+    canRemove: (player) => !isHandRunning(table) || find(player).status !== 'allin',
     remove: (player) => removePlayer(table, find(player)),
     start: () => void startNextHand(table, shuffledDeck()),
     resume: (player) => void resumeRound(table, find(player), shuffledDeck()),
@@ -148,7 +156,7 @@ function bindHoldem(table: Table): BoundGame {
         case 'runout':
           return RUNOUT_MS;
         case 'result':
-          return RESULT_MS;
+          return resultTime(table);
         case 'champion':
           return CHAMPION_MS;
         case 'betting': {
@@ -168,7 +176,7 @@ function bindBanting(table: BantingTable): BoundGame {
   return {
     seat: (identity) => addBantingPlayer(table, identity),
     seated: () => table.players,
-    isSpectating: (player) => table.phase !== 'playing' || find(player).status === 'idle',
+    canRemove: () => true,
     remove: (player) => removeBantingPlayer(table, find(player)),
     start: () => void startBantingRound(table, shuffledDeck()),
     resume: () => undefined,
@@ -212,7 +220,7 @@ function bindHonesty(table: HonestyTable): BoundGame {
   return {
     seat: (identity) => addHonestyPlayer(table, identity),
     seated: () => table.players,
-    isSpectating: (player) => table.phase !== 'playing' || !find(player).isPlaying,
+    canRemove: () => true,
     remove: (player) => removeHonestyPlayer(table, find(player)),
     start: () => void startHonestyRound(table, shuffledDeck()),
     resume: () => undefined,

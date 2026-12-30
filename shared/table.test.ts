@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { evaluateHand, shuffledDeck, type Card } from './cards.ts';
+import { GAMES } from './games.ts';
 import { holdemView } from './protocol.ts';
 import {
   act,
@@ -9,7 +10,6 @@ import {
   createTable,
   dealRunout,
   isReady,
-  MAX_PLAYERS,
   optionsFor,
   removePlayer,
   resumeRound,
@@ -162,7 +162,7 @@ test('illegal actions are refused without changing the table', () => {
   assert.deepEqual(table, before);
 });
 
-test('everyone folding returns the uncalled bet and hides the cards', () => {
+test('everyone folding returns the uncalled bet and reveals only the winner', () => {
   const table = tableWith(1000, 1000);
   startNextHand(table, shuffledDeck());
   const raiser = onTurn(table);
@@ -172,7 +172,9 @@ test('everyone folding returns the uncalled bet and hides the cards', () => {
   assert.equal(raiser.chips, 1020);
   assert.deepEqual(table.winners, [{ playerId: raiser.id, amount: 40, hand: null }]);
   const seen = holdemView(table, folder, null).players.find(({ id }) => id === raiser.id);
-  assert.equal(seen?.cards, null);
+  assert.deepEqual(seen?.cards, raiser.cards);
+  const folded = holdemView(table, raiser, null).players.find(({ id }) => id === folder.id);
+  assert.equal(folded?.cards, null);
 });
 
 test('views never expose the deck, tokens or live opponent cards', () => {
@@ -328,13 +330,8 @@ test('the round goes to the remaining player when everyone else leaves', () => {
   assert.equal(player(table, 0).chips, 1000);
 });
 
-test('an eleventh player is refused', () => {
-  const table = tableWith(...Array.from({ length: MAX_PLAYERS }, () => 1000));
-  assert.equal(addPlayer(table, { id: 'x', token: 'x', name: 'X' }), null);
-});
-
 test('random play conserves chips and always finishes for every table size', () => {
-  for (let size = 2; size <= MAX_PLAYERS; size++) {
+  for (let size = 2; size <= GAMES.holdem.capacity; size++) {
     const table = tableWith(...Array.from({ length: size }, (_, index) => 100 + index * 170));
     const expected = totalChips(table);
     for (let round = 0; round < 300 && startNextHand(table, shuffledDeck()); round++) {
@@ -359,5 +356,25 @@ test('random play conserves chips and always finishes for every table size', () 
       assert.equal(totalChips(table), expected);
       assert.ok(table.players.every(({ chips }) => chips >= 0 && Number.isInteger(chips)));
     }
+  }
+});
+
+test('a newcomer waits for the next hand, then replaces a living bot with capped chips', () => {
+  for (const [botChips, expected] of [[1_800, 1_000], [340, 340]] as const) {
+    const table = tableWith(1_000, 0, botChips);
+    for (const index of [1, 2]) player(table, index).bot = 'easy';
+    startNextHand(table, shuffledDeck());
+    addPlayer(table, { id: 'friend', token: '', name: 'friend', takesBotSeat: true });
+    act(table, onTurn(table), { kind: 'fold' });
+    assert.equal(table.players.find(({ id }) => id === 'friend')?.status, 'idle');
+    player(table, 2).chips = botChips;
+
+    startNextHand(table, shuffledDeck());
+    const friend = table.players.find(({ id }) => id === 'friend');
+    assert.ok(friend);
+    assert.equal(friend.status, 'active');
+    assert.equal(friend.seat, 2);
+    assert.equal(friend.chips + friend.bet, expected);
+    assert.deepEqual(table.players.map(({ id }) => id), ['p0', 'p1', 'friend']);
   }
 });

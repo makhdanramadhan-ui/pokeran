@@ -31,7 +31,7 @@ export function IdleControls({
       </div>
     );
   }
-  if (view.phase !== 'lobby') return <div className="controls"><p>{waitingText}</p></div>;
+  if (view.phase !== 'lobby') return <div className="controls"><p>{you.takesBotSeat ? t.replacesBotSoon : waitingText}</p></div>;
 
   const seated: SeatView[] = view.players;
   const ready = seated.filter(({ connected, away }) => connected && !away).length;

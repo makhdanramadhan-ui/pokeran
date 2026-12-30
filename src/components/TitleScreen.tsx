@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import type { Card } from '../../shared/cards.ts';
-import { closeDialog } from '../closeDialog.ts';
+import { closeDialog } from '../dialogs.ts';
+import { getLanguage, messages, setLanguage } from '../i18n/language.ts';
 import { navigate } from '../navigation.ts';
-import { hasSeenWelcome, loadLastRoom, markWelcomeSeen } from '../storage.ts';
+import { hasSeenWelcome, loadLanguage, loadLastRoom, markWelcomeSeen } from '../storage.ts';
 import { InstallButton } from './InstallButton.tsx';
+import { LanguageSwitch } from './LanguageSwitch.tsx';
+import { OrientationButton } from './OrientationButton.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { PopupCard } from './PopupCard.tsx';
 import { SoundSettings } from './SoundSettings.tsx';
@@ -11,21 +14,23 @@ import { SoundSettings } from './SoundSettings.tsx';
 const FAN: Card[] = ['Ts', 'Jh', 'Qc', 'Kd', 'As'];
 
 export function TitleScreen() {
+  const t = messages().title;
   const [lastRoom] = useState(loadLastRoom);
-  const [isNew, setIsNew] = useState(() => !hasSeenWelcome());
+  const [isNew, setIsNew] = useState(() => !hasSeenWelcome() || loadLanguage() === null);
 
   return (
     <main className="title-screen">
-      <div className="title-tools"><SoundSettings /></div>
+      <OrientationButton />
+      <div className="title-tools">
+        <LanguageSwitch />
+        <SoundSettings />
+      </div>
       <div className="fan" aria-hidden="true">
         {FAN.map((card) => <PlayingCard key={card} card={card} />)}
       </div>
       <h1>Pokeran Yuk!</h1>
-      <p className="title-slogan">Modal nekat, bukan modal duit.</p>
-      <p className="title-summary">
-        Texas Hold'em, poker, dan kartu kejujuran di meja 3D. Ajak teman atau tantang AI, gratis
-        tanpa login.
-      </p>
+      <p className="title-slogan">{t.slogan}</p>
+      <p className="title-summary">{t.summary}</p>
       <button type="button" className="play-button" onClick={() => navigate('/main')}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 4.200v15.600a1.200 1.200 0 0 0 1.800 1l13-7.800a1.200 1.200 0 0 0 0-2l-13-7.800a1.200 1.200 0 0 0-1.800 1z" />
@@ -39,7 +44,7 @@ export function TitleScreen() {
             className="button button-call"
             onClick={() => navigate(`/meja/${lastRoom}`)}
           >
-            Balik ke meja {lastRoom}
+            {t.returnTo(lastRoom)}
           </button>
         )}
         <InstallButton />
@@ -50,7 +55,10 @@ export function TitleScreen() {
 }
 
 function WelcomePopup({ onClose }: { onClose: () => void }) {
+  const t = messages().title;
+
   function finish() {
+    setLanguage(getLanguage());
     markWelcomeSeen();
     onClose();
   }
@@ -58,22 +66,20 @@ function WelcomePopup({ onClose }: { onClose: () => void }) {
   return (
     <PopupCard
       art={<img src="/icon.svg" alt="" width="72" height="72" />}
-      title="Selamat datang di Pokeran Yuk!"
+      title={t.welcome}
       onClose={finish}
     >
-      <p>
-        Kursi udah siap, kartu udah dikocok. Pilih modenya, lalu lawan teman kamu online atau
-        latihan dulu lawan AI.
-      </p>
-      <p>Belum pernah main? Tenang, tiap mode ada tutorial singkatnya.</p>
+      <LanguageSwitch />
+      <p>{t.welcomeBody}</p>
+      <p>{t.welcomeTutorial}</p>
       <div className="popup-actions">
         <button
           type="button"
           className="button button-primary"
-          autoFocus
+          data-autofocus
           onClick={closeDialog}
         >
-          Oke, masuk!
+          {t.enter}
         </button>
       </div>
     </PopupCard>

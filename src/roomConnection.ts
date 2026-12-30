@@ -4,6 +4,7 @@ import {
   type ClientMessage,
   type RejectedPasskey,
   type RejectReason,
+  type RoomAccess,
   type ServerMessage,
   type RoomView,
 } from '../shared/protocol.ts';
@@ -26,6 +27,7 @@ export type RoomSnapshot =
   | {
       status: 'playing';
       view: RoomView;
+      access: RoomAccess;
       revision: number;
       online: boolean;
       passkey: string | null;
@@ -158,6 +160,7 @@ export class RoomConnection {
         this.update({
           status: 'playing',
           view: message.view,
+          access: message.access,
           revision: this.revision,
           online: true,
           passkey: this.passkey,

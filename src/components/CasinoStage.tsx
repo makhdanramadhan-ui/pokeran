@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { RoomView } from '../../shared/protocol.ts';
 import { scheduleEvents } from '../eventSchedule.ts';
+import { messages } from '../i18n/language.ts';
 import type { RoomConnection } from '../roomConnection.ts';
 import type { CasinoScene, SceneLayout } from '../scene/CasinoScene.ts';
 import { seatAngles } from '../scene/layout.ts';
@@ -15,7 +16,7 @@ function flatLayout(count: number): SceneLayout {
   return {
     seats: seatAngles(count).map((angle) => ({
       x: 50 + 41 * Math.cos(angle),
-      y: 50 + 41 * Math.sin(angle),
+      y: 46 + 36 * Math.sin(angle),
     })),
     pot: { x: 50, y: 34 },
     status: { x: 50, y: 66 },
@@ -76,9 +77,9 @@ export function CasinoStage({ view, connection, children }: CasinoStageProps) {
   const count = view.players.length;
   const isSceneReady = scene !== null && layout?.seats.length === count;
   return (
-    <section className={`stage ${failed ? 'stage-flat' : ''}`} aria-label="Meja">
+    <section className={`stage ${failed ? 'stage-flat' : ''}`} aria-label={messages().room.stage}>
       <div ref={container} className="stage-canvas" aria-hidden="true" />
-      {!isSceneReady && !failed && <p className="stage-loading">Menyiapkan kasino…</p>}
+      {!isSceneReady && !failed && <p className="stage-loading">{messages().room.loading}</p>}
       {(isSceneReady || failed) && (
         <div className="stage-overlay">
           {children(isSceneReady ? layout : flatLayout(count), !failed)}

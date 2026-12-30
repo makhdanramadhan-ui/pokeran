@@ -5,7 +5,7 @@ import type { RoomConnection } from './roomConnection.ts';
 
 export interface VoiceSnapshot {
   state: VoiceState;
-  problem: string | null;
+  hasMicProblem: boolean;
   speaking: ReadonlySet<string>;
 }
 
@@ -34,7 +34,7 @@ export class VoiceChat {
   private readonly room: RoomConnection;
   private readonly listeners = new Set<() => void>();
   private readonly peers = new Map<string, Peer>();
-  private snapshot: VoiceSnapshot = { state: 'off', problem: null, speaking: new Set() };
+  private snapshot: VoiceSnapshot = { state: 'off', hasMicProblem: false, speaking: new Set() };
   private iceServers: RTCIceServer[] = [];
   private microphone: MediaStream | null = null;
   private microphoneMeter: AnalyserNode | null = null;
@@ -67,12 +67,11 @@ export class VoiceChat {
 
   async join(): Promise<void> {
     if (this.snapshot.state !== 'off') return;
-    let problem: string | null = null;
     try {
       this.microphone = await navigator.mediaDevices.getUserMedia({ audio: MICROPHONE });
       this.microphoneMeter = this.createMeter(this.microphone);
-    } catch {
-      problem = 'Mic tidak bisa dipakai. Kamu tetap bisa dengar yang lain.';
+    } catch (error) {
+      console.warn('The microphone is not available', error);
     }
     this.iceServers = await this.room.fetchIceServers().catch((error: unknown) => {
       console.warn('Voice chat continues without relay servers', error);
@@ -81,14 +80,14 @@ export class VoiceChat {
 
     this.meterTimer = window.setInterval(() => this.measure(), METER_INTERVAL_MS);
     gameAudio.setVoiceActive(true);
-    this.setState(this.microphone ? 'live' : 'muted', problem);
+    this.setState(this.microphone ? 'live' : 'muted');
   }
 
   toggleMute(): void {
     const track = this.microphone?.getAudioTracks()[0];
     if (!track) return;
     track.enabled = !track.enabled;
-    this.setState(track.enabled ? 'live' : 'muted', null);
+    this.setState(track.enabled ? 'live' : 'muted');
   }
 
   leave(): void {
@@ -99,7 +98,7 @@ export class VoiceChat {
     window.clearInterval(this.meterTimer);
     this.closePeers();
     gameAudio.setVoiceActive(false);
-    this.setState('off', null);
+    this.setState('off');
   }
 
   sync(view: TableSeats, isOnline: boolean): void {
@@ -122,9 +121,10 @@ export class VoiceChat {
     for (const id of callerIds) if (!this.peers.has(id)) this.openPeer(id);
   }
 
-  private setState(state: VoiceState, problem: string | null): void {
+  private setState(state: VoiceState): void {
     const speaking = state === 'off' ? new Set<string>() : this.snapshot.speaking;
-    this.publish({ state, problem, speaking });
+    const hasMicProblem = state !== 'off' && !this.microphone;
+    this.publish({ state, hasMicProblem, speaking });
     this.room.send({ type: 'voice', state });
   }
 

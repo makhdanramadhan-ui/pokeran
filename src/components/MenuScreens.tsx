@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Card } from '../../shared/cards.ts';
 import { GAMES, type GameId } from '../../shared/games.ts';
+import { messages } from '../i18n/language.ts';
 import { GAME_PATHS, navigate } from '../navigation.ts';
 import { Icon } from './Icon.tsx';
 import { MenuFrame } from './MenuFrame.tsx';
@@ -13,16 +14,17 @@ const GAME_CARDS: Record<GameId, Card[]> = {
 };
 
 export function GameSelect() {
+  const { games, menu } = messages();
   return (
-    <MenuFrame title="Mau main apa?" backTo="/">
+    <MenuFrame title={menu.chooseGame} backTo="/">
       <div className="menu-options">
         {(Object.keys(GAMES) as GameId[]).map((game) => (
           <MenuOption
             key={game}
             art={GAME_CARDS[game].map((card) => <PlayingCard key={card} card={card} />)}
-            title={GAMES[game].name}
-            detail={GAMES[game].tagline}
-            note={`${GAMES[game].minPlayers} sampai ${GAMES[game].capacity} orang`}
+            title={games[game].name}
+            detail={games[game].tagline}
+            note={menu.playerRange(GAMES[game].minPlayers, GAMES[game].capacity)}
             path={GAME_PATHS[game]}
           />
         ))}
@@ -32,19 +34,20 @@ export function GameSelect() {
 }
 
 export function OpponentSelect({ game }: { game: GameId }) {
+  const { games, menu } = messages();
   return (
-    <MenuFrame title={GAMES[game].name} backTo="/main" game={game}>
+    <MenuFrame title={games[game].name} backTo="/main" game={game}>
       <div className="menu-options">
         <MenuOption
           art={<Icon name="people" />}
-          title="Online"
-          detail="Main bareng teman atau siapa aja yang lagi buka meja."
+          title={menu.online}
+          detail={menu.onlineDetail}
           path={`${GAME_PATHS[game]}/online`}
         />
         <MenuOption
           art={<Icon name="robot" />}
-          title="Lawan AI"
-          detail="Main sendiri lawan bot. Ada Easy, Medium, dan Hard."
+          title={menu.ai}
+          detail={menu.aiDetail}
           path={`${GAME_PATHS[game]}/ai`}
         />
       </div>

@@ -1,26 +1,32 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { RoomView } from '../../shared/protocol.ts';
+import type { RoomAccess, RoomView } from '../../shared/protocol.ts';
 import { DIFFICULTIES } from '../../shared/difficulty.ts';
+import { rulesText } from '../format.ts';
+import { messages } from '../i18n/language.ts';
 import { GAME_PATHS, navigate } from '../navigation.ts';
-import { aiDifficulty, championIds, playerNames } from '../players.ts';
+import { championIds, playerNames } from '../players.ts';
 import type { RoomConnection } from '../roomConnection.ts';
 import type { SceneLayout } from '../scene/CasinoScene.ts';
 import { ANSWER_MS, BANNER_MS } from '../timing.ts';
 import { VoiceChat } from '../voiceChat.ts';
+import { AiSeats } from './AiSeats.tsx';
 import { CasinoStage } from './CasinoStage.tsx';
 import { DialogButton } from './DialogButton.tsx';
 import { EffectBanner, EmoteBubbles } from './Effects.tsx';
 import { Icon } from './Icon.tsx';
 import { Leaderboard } from './Leaderboard.tsx';
 import { LeaveButton } from './LeaveButton.tsx';
+import { OrientationButton } from './OrientationButton.tsx';
 import { SoundSettings } from './SoundSettings.tsx';
 import { EmotePicker, VoiceControls } from './StageTools.tsx';
+import { TableSettings } from './TableSettings.tsx';
 import { TurnTimer } from './TurnTimer.tsx';
 import { TutorialButton } from './Tutorial.tsx';
 
 export interface RoomProps<View extends RoomView> {
   code: string;
   view: View;
+  access: RoomAccess;
   revision: number;
   online: boolean;
   passkey: string | null;
@@ -29,7 +35,6 @@ export interface RoomProps<View extends RoomView> {
 
 interface RoomShellProps extends RoomProps<RoomView> {
   subtitle?: string;
-  leaveWarning: string;
   dock: ReactNode;
   children: (layout: SceneLayout, is3D: boolean, speaking: ReadonlySet<string>) => ReactNode;
 }
@@ -48,30 +53,36 @@ function championDelay(view: RoomView): number {
 export function RoomShell({
   code,
   view,
+  access,
   revision,
   online,
   passkey,
   connection,
   subtitle,
-  leaveWarning,
   dock,
   children,
 }: RoomShellProps) {
+  const t = messages().room;
   const [copied, setCopied] = useState(false);
   const [voice] = useState(() => new VoiceChat(connection));
   const { speaking } = useSyncExternalStore(voice.subscribe, voice.getSnapshot);
-  const difficulty = aiDifficulty(view);
+  const difficulty = access.isSolo ? view.players.find(({ bot }) => bot)?.bot : null;
   const isYourTurn = view.turnId === view.youId;
+  const canConfigure =
+    access.hostId === view.youId && !(view.game === 'holdem' && view.roundRunning);
   const championDelayMs = championDelay(view);
   const leaderboard = <Leaderboard players={view.players} youId={view.youId} />;
 
   useEffect(() => {
-    document.title = isYourTurn ? 'Giliran kamu! | Pokeran Yuk!' : `Meja ${code} | Pokeran Yuk!`;
-    if (isYourTurn) navigator.vibrate?.(120);
+    document.title = `${isYourTurn ? `${t.yourTurn}!` : t.documentTitle(code)} | Pokeran Yuk!`;
     return () => {
       document.title = 'Pokeran Yuk!';
     };
-  }, [isYourTurn, code]);
+  }, [isYourTurn, code, t]);
+
+  useEffect(() => {
+    if (isYourTurn) navigator.vibrate?.(120);
+  }, [isYourTurn]);
 
   useEffect(() => {
     voice.attach();
@@ -82,7 +93,7 @@ export function RoomShell({
 
   async function invite() {
     const url = window.location.href;
-    const inviteText = `Gabung ke meja ${code}${passkey ? `, pass key: ${passkey}` : ''}`;
+    const inviteText = t.inviteText(code, passkey);
     if (navigator.share) {
       await navigator
         .share({ title: 'Pokeran Yuk!', text: inviteText, url })
@@ -102,38 +113,38 @@ export function RoomShell({
   return (
     <main className={`room room-${view.game}`}>
       <header className="room-header">
-        <LeaveButton warning={leaveWarning} onLeave={leave} />
+        <LeaveButton warning={t.leaveWarnings[view.game]} onLeave={leave} />
         <div className="room-title">
           <h1>
             {difficulty ? (
-              <strong>Lawan AI {DIFFICULTIES[difficulty].name}</strong>
+              <strong>{t.versusAi(DIFFICULTIES[difficulty])}</strong>
             ) : (
-              <>Meja <strong>{code}</strong></>
+              <>{t.table} <strong>{code}</strong></>
             )}
             {passkey && (
               <span className="room-passkey">
-                <Icon name="lock" label="Pass key" />
+                <Icon name="lock" label={messages().setup.passkey} />
                 {passkey}
               </span>
             )}
           </h1>
           {view.roundNumber > 0 && (
             <p>
-              Ronde {view.roundNumber}
+              {t.round(view.roundNumber)}
               {subtitle && `, ${subtitle}`}
             </p>
           )}
         </div>
-        {!difficulty && (
+        {!access.isSolo && (
           <button type="button" className="button button-small invite" onClick={invite}>
             <Icon name="share" />
-            <span>{copied ? 'Disalin' : 'Ajak'}</span>
+            <span>{copied ? t.copied : t.invite}</span>
           </button>
         )}
         <DialogButton
           className="icon-button leaderboard-button"
-          label="Leaderboard"
-          title="Leaderboard"
+          label={t.leaderboard}
+          title={t.leaderboard}
           trigger={<Icon name="trophy" />}
         >
           {leaderboard}
@@ -141,7 +152,7 @@ export function RoomShell({
         <SoundSettings />
         <TutorialButton game={view.game} opensOnFirstVisit />
       </header>
-      {!online && <p className="offline" role="status">Koneksi putus. Menyambung lagi…</p>}
+      {!online && <p className="offline" role="status">{t.reconnecting}</p>}
 
       <CasinoStage view={view} connection={connection}>
         {(layout, is3D) => (
@@ -152,37 +163,53 @@ export function RoomShell({
                 className="dealer-warning"
                 style={{ left: `${layout.dealer.x}%`, top: `${layout.dealer.y}%` }}
               >
-                Judi beneran itu haram!
+                {t.dealerWarning}
               </p>
             )}
             <EmoteBubbles connection={connection} view={view} layout={layout} />
           </>
         )}
       </CasinoStage>
+      <OrientationButton />
       <EffectBanner connection={connection} />
 
       <aside className="leaderboard-panel">
-        <h2>Leaderboard</h2>
+        <h2>{t.leaderboard}</h2>
         {leaderboard}
       </aside>
       {view.phase === 'champion' && (
         <div className="champion" role="status" style={{ animationDelay: `${championDelayMs}ms` }}>
           <Icon name="trophy" />
-          <h2>{playerNames(view, championIds(view))} menang ronde {view.roundNumber}!</h2>
-          <p>Dapat 1 poin</p>
+          <h2>{t.champion(playerNames(view, championIds(view)), view.roundNumber)}</h2>
+          <p>{t.championPoint}</p>
           {leaderboard}
         </div>
       )}
 
       <section
         className={`dock ${isYourTurn ? 'dock-turn' : ''} ${view.phase === 'lobby' ? 'dock-compact' : ''}`}
-        aria-label="Kartu dan pilihan kamu"
+        aria-label={t.dock}
       >
         {isYourTurn && view.timer && <TurnTimer key={revision} timer={view.timer} />}
         <div className="dock-tools">
-          <EmotePicker connection={connection} />
-          {!difficulty && <VoiceControls voice={voice} />}
+          <div className="stage-tool">
+            <EmotePicker connection={connection} />
+            {access.hostId === view.youId && !access.isSolo && <AiSeats view={view} connection={connection} />}
+          </div>
+          {!access.isSolo && <VoiceControls voice={voice} />}
         </div>
+        {view.phase === 'lobby' && (
+          <div className="room-rules">
+            <p>{rulesText(view)}</p>
+            {canConfigure && (
+              <TableSettings
+                key={JSON.stringify(view.settings)}
+                view={view}
+                connection={connection}
+              />
+            )}
+          </div>
+        )}
         {dock}
       </section>
     </main>

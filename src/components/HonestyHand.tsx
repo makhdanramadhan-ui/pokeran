@@ -1,16 +1,18 @@
 import { useState, type CSSProperties } from 'react';
 import { rankOf, type Card, type Rank } from '../../shared/cards.ts';
-import { GAMES } from '../../shared/games.ts';
 import { askableCards } from '../../shared/honesty.ts';
-import type { ClientMessage, HonestyPlayerView, HonestyView } from '../../shared/protocol.ts';
+import type { ClientMessage, HonestyPlayerView, HonestyView, RoomAccess } from '../../shared/protocol.ts';
 import { cardText } from '../format.ts';
-import { aiDifficulty, playerName } from '../players.ts';
+import { messages } from '../i18n/language.ts';
+import { playerName } from '../players.ts';
 import { Countdown } from './Countdown.tsx';
+import { IdleControls } from './IdleControls.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 
 interface HonestyHandProps {
   you: HonestyPlayerView;
   view: HonestyView;
+  access: RoomAccess;
   revision: number;
   targets: HonestyPlayerView[];
   target: HonestyPlayerView | null;
@@ -21,12 +23,14 @@ interface HonestyHandProps {
 export function HonestyHand({
   you,
   view,
+  access,
   revision,
   targets,
   target,
   onTarget,
   send,
 }: HonestyHandProps) {
+  const { cancel: cancelLabel, honesty: t } = messages();
   const [rank, setRank] = useState<Rank | null>(null);
   const [picked, setPicked] = useState<Card | null>(null);
   const hand = you.cards ?? [];
@@ -71,7 +75,7 @@ export function HonestyHand({
           ))}
         </ul>
       )}
-      {view.turnId === you.id ? (
+      {view.turnId === you.id && !view.pendingQuestion ? (
         <div className="hand-panel">
           <p className="hand-hint">
             <span>{hintText(target, question)}</span>
@@ -80,7 +84,7 @@ export function HonestyHand({
             )}
           </p>
           {target ? (
-            <ul className="ask-row" aria-label="Kartu yang bisa ditanya">
+            <ul className="ask-row" aria-label={t.askable}>
               {askable.map((card) => (
                 <li key={card}>
                   <button
@@ -95,7 +99,7 @@ export function HonestyHand({
               ))}
             </ul>
           ) : (
-            <ul className="ask-row" aria-label="Pilih lawan">
+            <ul className="ask-row" aria-label={t.targets}>
               {targets.map((player) => (
                 <li key={player.id}>
                   <button
@@ -112,7 +116,7 @@ export function HonestyHand({
           {target && (
             <div className="actions">
               <button type="button" className="button" onClick={cancel}>
-                {question ? 'Batal' : 'Ganti orang'}
+                {question ? cancelLabel : t.changeTarget}
               </button>
               <button
                 type="button"
@@ -120,61 +124,37 @@ export function HonestyHand({
                 disabled={!question}
                 onClick={ask}
               >
-                Tanya!
+                {t.ask}
               </button>
             </div>
           )}
         </div>
       ) : (
-        <IdleControls you={you} view={view} send={send} />
+        <IdleControls
+          you={you}
+          view={view}
+          access={access}
+          awayText={t.resting}
+          waitingText={waitingText(you, view)}
+          send={send}
+        />
       )}
     </>
   );
 }
 
 function hintText(target: HonestyPlayerView | null, question: Card | null): string {
-  if (!target) return 'Mau tanya siapa?';
-  if (!question) return `Tanya ${target.name} kartu apa?`;
-  return `${target.name}, punya ${cardText(question)}?`;
-}
-
-function IdleControls({ you, view, send }: Pick<HonestyHandProps, 'you' | 'view' | 'send'>) {
-  if (you.away) {
-    return (
-      <div className="controls">
-        <p>
-          {aiDifficulty(view)
-            ? 'Meja dijeda sampai kamu balik.'
-            : 'Kamu lagi istirahat, jadi nebaknya otomatis.'}
-        </p>
-        <button type="button" className="button button-primary" onClick={() => send({ type: 'back' })}>
-          Main lagi
-        </button>
-      </div>
-    );
-  }
-  if (view.phase === 'lobby') {
-    const ready = view.players.filter(({ connected, away }) => connected && !away).length;
-    return (
-      <div className="controls">
-        <p>{ready} pemain siap</p>
-        <button
-          type="button"
-          className="button button-primary"
-          disabled={ready < GAMES.honesty.minPlayers}
-          onClick={() => send({ type: 'start' })}
-        >
-          Mulai main
-        </button>
-      </div>
-    );
-  }
-  return <div className="controls"><p>{waitingText(you, view)}</p></div>;
+  const t = messages().honesty;
+  if (!target) return t.chooseTarget;
+  if (!question) return t.chooseCard(target.name);
+  return t.confirm(target.name, cardText(question));
 }
 
 function waitingText(you: HonestyPlayerView, view: HonestyView): string {
-  if (view.phase === 'champion') return 'Ronde berikutnya mulai sebentar lagi';
-  if (!you.isPlaying) return 'Kamu ikut di ronde berikutnya. Nonton dulu ya';
-  if (you.cardCount === 0) return 'Kartu kamu habis. Tunggu giliran buat ambil lagi';
-  return `Perhatiin ${playerName(view, view.turnId)} nanya apa, itu petunjuk`;
+  const { honesty: t, room } = messages();
+  if (view.phase === 'champion') return room.nextRoundSoon;
+  if (!you.isPlaying) return room.joinNextRound;
+  if (view.pendingQuestion) return t.remember;
+  if (you.cardCount === 0) return t.noCards;
+  return t.listen(playerName(view, view.turnId));
 }

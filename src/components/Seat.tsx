@@ -2,10 +2,11 @@ import type { CSSProperties } from 'react';
 import type { HoldemPlayerView, HoldemView } from '../../shared/protocol.ts';
 import { ABSENCE_PENALTY, type Move } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
+import { messages } from '../i18n/language.ts';
 import { PlayingCard } from './PlayingCard.tsx';
 import { SeatFrame } from './SeatFrame.tsx';
 
-const MOVE_LABELS: Record<Move, string> = {
+const MOVE_LABELS: Record<Exclude<Move, 'leave'>, string> = {
   blind: 'Blind',
   check: 'Check',
   call: 'Call',
@@ -13,7 +14,6 @@ const MOVE_LABELS: Record<Move, string> = {
   raise: 'Raise',
   allin: 'All-in',
   fold: 'Fold',
-  leave: 'Keluar',
 };
 
 interface SeatProps {
@@ -45,7 +45,7 @@ export function Seat({ player, view, revision, isSpeaking, style }: SeatProps) {
       marker={
         view.handNumber > 0 &&
         player.seat === view.buttonSeat && (
-          <span className="dealer-button" role="img" aria-label="Dealer">D</span>
+          <span className="dealer-button" role="img" aria-label={messages().holdem.dealer}>D</span>
         )
       }
     >
@@ -65,20 +65,21 @@ interface SeatBadgeProps {
 }
 
 function SeatBadge({ player, view, isOut }: SeatBadgeProps) {
+  const { holdem, room } = messages();
   if (player.lastMove) {
     return (
       <p key={`${player.lastMove}:${player.bet}`} className={`badge badge-${player.lastMove}`}>
-        {MOVE_LABELS[player.lastMove]}
+        {player.lastMove === 'leave' ? holdem.left : MOVE_LABELS[player.lastMove]}
         {player.bet > 0 && player.lastMove !== 'fold' && ` ${formatChips(player.bet)}`}
       </p>
     );
   }
-  if (isOut) return <p className="badge badge-muted">{player.inRound ? 'Gugur' : 'Nunggu'}</p>;
+  if (isOut) return <p className="badge badge-muted">{player.inRound ? holdem.eliminated : room.waiting}</p>;
   if (player.connected && !player.away) return null;
   const isCharged = view.roundRunning && player.inRound;
   return (
     <p className={`badge ${isCharged ? 'badge-fold' : 'badge-muted'}`}>
-      {player.connected ? 'Istirahat' : 'Putus'}
+      {player.connected ? room.resting : room.disconnected}
       {isCharged && ` −${ABSENCE_PENALTY}`}
     </p>
   );

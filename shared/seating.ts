@@ -23,6 +23,22 @@ export const isConnected = (player: SeatedPlayer) => !player.bot && player.disco
 
 export const isPresent = (player: SeatedPlayer) => player.disconnectedAt === null && !player.away;
 
+export function takeOver(
+  player: SeatedPlayer,
+  { token, name, bot }: Pick<SeatedPlayer, 'token' | 'name' | 'bot'>,
+): void {
+  Object.assign(player, {
+    token,
+    name,
+    bot,
+    points: 0,
+    timeouts: 0,
+    voice: 'off',
+    disconnectedAt: null,
+    away: false,
+  } satisfies Partial<SeatedPlayer>);
+}
+
 export function takeSeat(
   players: SeatedPlayer[],
   capacity: number,

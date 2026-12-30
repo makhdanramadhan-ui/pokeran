@@ -7,6 +7,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "launch_handler": { "client_mode": "focus-existing" },
+  "related_applications": [
+    { "platform": "webapp", "url": "https://pokeran.lynx-akhdan.workers.dev/manifest.webmanifest" }
+  ],
   "background_color": "#240a12",
   "theme_color": "#240a12",
   "icons": [

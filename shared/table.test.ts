@@ -213,11 +213,11 @@ test('a timeout checks or folds, and the second one marks the player away', () =
 
 test('labels name the ranks and list the cards that make the hand', () => {
   const boardPair = hand('8s Js 2d 5s Kd 5h 3c');
-  assert.equal(boardPair.label, 'One Pair 5');
+  assert.deepEqual(boardPair.ranks, ['5']);
   assert.deepEqual(boardPair.cards, ['5s', '5h']);
-  assert.equal(hand('Ts Td 5c 5h As 2d 3c').label, 'Two Pair 10 dan 5');
-  assert.equal(hand('Ks Qd 9c 7h 5s 3d 2c').label, 'High Card K');
-  assert.equal(hand('As 2d 3h 4c 5s Kd Qh').label, 'Straight sampai 5');
+  assert.deepEqual(hand('Ts Td 5c 5h As 2d 3c').ranks, ['T', '5']);
+  assert.deepEqual(hand('Ks Qd 9c 7h 5s 3d 2c').ranks, ['K']);
+  assert.deepEqual(hand('As 2d 3h 4c 5s Kd Qh').ranks, ['5']);
   assert.deepEqual(hand('As Ad Ah Ks Kd 3h 2c').cards, ['As', 'Ad', 'Ah', 'Ks', 'Kd']);
   assert.equal(hand('9h 8h 7h 6h 5h Ad Ac').cards.length, 5);
 });

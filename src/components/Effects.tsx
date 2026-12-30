@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { EMOTES, type EmoteId } from '../../shared/emotes.ts';
 import { rankText } from '../../shared/cards.ts';
-import { cardText } from '../format.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
 import type { RoomView, SeatView } from '../../shared/protocol.ts';
 import { announce, announceEmote } from '../audio/announcer.ts';
 import { scheduleEvents } from '../eventSchedule.ts';
-import { playerName, playerNames } from '../players.ts';
+import { messages } from '../i18n/language.ts';
+import { playerName, playerNames, playerObject } from '../players.ts';
 import type { RoomConnection } from '../roomConnection.ts';
 import type { SceneLayout } from '../scene/CasinoScene.ts';
 import { clockwiseFromYou } from '../scene/layout.ts';
@@ -20,43 +20,38 @@ interface Banner {
 }
 
 function bannerFor(event: GameEvent, view: RoomView): Omit<Banner, 'key'> | null {
+  const { effects } = messages();
   switch (event.type) {
-    case 'move':
-      return event.move === 'allin'
-        ? { tone: 'allin', title: 'ALL IN!', detail: `${playerName(view, event.playerId)} taruh semuanya` }
-        : null;
-    case 'bomb':
+    case 'move': {
+      if (event.move !== 'allin') return null;
+      const [title, detail] = effects.allIn;
+      return { tone: 'allin', title, detail: detail(playerName(view, event.playerId)) };
+    }
+    case 'bomb': {
+      const [title, detail] = effects.bomb;
+      const attacker = playerObject(view, event.playerId);
       return {
         tone: 'bomb',
-        title: 'BOM!',
+        title,
         detail: event.victimId
-          ? `${playerName(view, event.victimId)} dibantai ${playerName(view, event.playerId)}`
-          : `Dari ${playerName(view, event.playerId)}`,
+          ? detail(playerName(view, event.victimId), playerName(view, event.playerId))
+          : effects.bombFrom(attacker),
       };
-    case 'answer':
-      return event.isCorrect
-        ? {
-            tone: 'win',
-            title: 'KENA!',
-            detail: `${playerName(view, event.targetId)} kasih ${cardText(event.card)} ke ${playerName(view, event.playerId)}`,
-          }
-        : {
-            tone: 'lose',
-            title: 'GAADA!',
-            detail: `${playerName(view, event.targetId)} nggak punya ${cardText(event.card)}`,
-          };
-    case 'set':
-      return {
-        tone: 'allin',
-        title: 'JADI!',
-        detail: `${playerName(view, event.playerId)} kumpulin empat ${rankText(event.rank)}`,
-      };
-    case 'allInWin':
-      return { tone: 'win', title: 'GOKIL!', detail: `${playerNames(view, event.playerIds)} menang all-in` };
+    }
+    case 'set': {
+      const [title, detail] = effects.set;
+      const name = playerName(view, event.playerId);
+      return { tone: 'allin', title, detail: detail(name, rankText(event.rank)) };
+    }
+    case 'allInWin': {
+      const [title, detail] = effects.allInWin;
+      return { tone: 'win', title, detail: detail(playerNames(view, event.playerIds)) };
+    }
     case 'allInLose':
-      return { tone: 'lose', title: 'Yah, kalah!', detail: `${playerNames(view, event.playerIds)} all-in, zonk` };
-    case 'bankrupt':
-      return { tone: 'lose', title: 'Bangkrut!', detail: `Chip ${playerNames(view, event.playerIds)} ludes` };
+    case 'bankrupt': {
+      const [title, detail] = effects[event.type];
+      return { tone: 'lose', title, detail: detail(playerNames(view, event.playerIds)) };
+    }
     default:
       return null;
   }
@@ -138,15 +133,14 @@ export function EmoteBubbles({ connection, view, layout }: EmoteBubblesProps) {
     const shown = emotes.get(id);
     const anchor = layout.seats[index];
     if (!shown || !anchor) return null;
-    const { face, text } = EMOTES[shown.emote];
     return (
       <p
         key={`${id}:${shown.key}`}
         className="emote-bubble"
         style={{ left: `clamp(6rem, ${anchor.x}%, 100% - 6rem)`, top: `${anchor.y}%` }}
       >
-        <span aria-hidden="true">{face}</span>
-        {text}
+        <span aria-hidden="true">{EMOTES[shown.emote]}</span>
+        {messages().emotes[shown.emote]}
       </p>
     );
   });

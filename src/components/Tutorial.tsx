@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameId } from '../../shared/games.ts';
-import { closeDialog } from '../closeDialog.ts';
+import { closeDialog, openDialog } from '../dialogs.ts';
+import { messages, useLanguage } from '../i18n/language.ts';
+import { screenSettled } from '../navigation.ts';
 import { hasSeenTutorial, markTutorialSeen } from '../storage.ts';
+import { TUTORIALS } from '../tutorial/index.ts';
+import type { TutorialStep } from '../tutorial/parts.tsx';
 import { Icon } from './Icon.tsx';
-import { TUTORIAL_STEPS, type TutorialStep } from './tutorialSteps.tsx';
+import { LanguageSwitch } from './LanguageSwitch.tsx';
 
 interface TutorialProps {
   game: GameId;
@@ -11,14 +15,15 @@ interface TutorialProps {
 }
 
 export function Tutorial({ game, onClose }: TutorialProps) {
-  const steps = TUTORIAL_STEPS[game];
+  const steps = TUTORIALS[useLanguage()][game];
+  const t = messages();
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(0);
   const step = steps[index] as TutorialStep;
   const isLast = index === steps.length - 1;
 
   useEffect(() => {
-    dialog.current?.showModal();
+    void screenSettled().then(() => openDialog(dialog.current));
   }, []);
 
   function finish() {
@@ -29,9 +34,10 @@ export function Tutorial({ game, onClose }: TutorialProps) {
   return (
     <dialog ref={dialog} className="dialog tutorial" aria-labelledby="tutorial-title" onClose={finish}>
       <div className="tutorial-progress">
-        <progress max={steps.length} value={index + 1} aria-label="Kemajuan tutorial" />
+        <progress max={steps.length} value={index + 1} aria-label={t.tutorial.progress} />
+        <LanguageSwitch />
         <button type="button" className="text-button" data-sound="back" onClick={closeDialog}>
-          Lewati
+          {t.tutorial.skip}
         </button>
       </div>
       <h2 id="tutorial-title">{step.title}</h2>
@@ -44,14 +50,15 @@ export function Tutorial({ game, onClose }: TutorialProps) {
           disabled={index === 0}
           onClick={() => setIndex(index - 1)}
         >
-          Kembali
+          {t.back}
         </button>
         <button
           type="button"
           className="button button-primary"
+          data-autofocus
           onClick={(event) => (isLast ? closeDialog(event) : setIndex(index + 1))}
         >
-          {isLast ? 'Gas main!' : 'Lanjut'}
+          {isLast ? t.tutorial.finish : t.tutorial.next}
         </button>
       </div>
     </dialog>
@@ -61,22 +68,29 @@ export function Tutorial({ game, onClose }: TutorialProps) {
 interface TutorialButtonProps {
   game: GameId;
   opensOnFirstVisit?: boolean;
+  onClose?: () => void;
 }
 
-export function TutorialButton({ game, opensOnFirstVisit = false }: TutorialButtonProps) {
+export function TutorialButton({ game, opensOnFirstVisit = false, onClose }: TutorialButtonProps) {
   const [isOpen, setIsOpen] = useState(() => opensOnFirstVisit && !hasSeenTutorial(game));
+
+  function close() {
+    setIsOpen(false);
+    onClose?.();
+  }
+
   return (
     <>
       <button
         type="button"
         className="icon-button"
-        aria-label="Cara main"
+        aria-label={messages().tutorial.button}
         aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
       >
         <Icon name="help" />
       </button>
-      {isOpen && <Tutorial game={game} onClose={() => setIsOpen(false)} />}
+      {isOpen && <Tutorial game={game} onClose={close} />}
     </>
   );
 }

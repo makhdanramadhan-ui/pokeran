@@ -1,10 +1,11 @@
-import { HAND_SIZE, type BantingEvent, type BantingPlayer, type BantingStatus, type BantingTable, type Play } from './banting.ts';
+import { MAX_HAND_SIZE, type BantingEvent, type BantingMove, type BantingPlayer, type BantingStatus, type BantingTable, type Play } from './banting.ts';
 import { isCard, type Card, type Rank } from './cards.ts';
-import type { Difficulty } from './difficulty.ts';
-import type { HonestyPlayer, HonestyTable, Question } from './honesty.ts';
+import { isDifficulty, type Difficulty } from './difficulty.ts';
+import type { HonestyPlayer, HonestyTable, PendingQuestion, Question } from './honesty.ts';
 import { isEmoteId, type EmoteId } from './emotes.ts';
 import type { GameId } from './games.ts';
 import type { SeatedPlayer, VoiceState } from './seating.ts';
+import type { BantingSettings, HoldemSettings, HonestySettings } from './settings.ts';
 import {
   isContender,
   optionsFor,
@@ -36,10 +37,13 @@ export const CLOSE_REJECTED = 4001;
 export type ClientMessage =
   | { type: 'join'; name: string; token: string | null; passkey: string | null }
   | { type: 'start' }
+  | { type: 'configure'; settings: unknown }
   | { type: 'act'; action: Action }
   | { type: 'play'; cards: Card[] }
   | { type: 'pass' }
   | { type: 'ask'; targetId: string; card: Card }
+  | { type: 'addBot'; difficulty: Difficulty }
+  | { type: 'removeBot'; playerId: string }
   | { type: 'back' }
   | { type: 'leave' }
   | { type: 'emote'; emote: EmoteId }
@@ -50,6 +54,7 @@ export interface RoomSummary {
   code: string;
   game: GameId;
   players: string[];
+  botCount: number;
   playing: boolean;
   isPrivate: boolean;
   roundNumber: number;
@@ -58,10 +63,15 @@ export interface RoomSummary {
 export type RejectedPasskey = 'passkey_required' | 'passkey_wrong' | 'passkey_locked';
 export type RejectReason = 'not_found' | 'full' | 'session_expired' | RejectedPasskey;
 
+export interface RoomAccess {
+  hostId: string | null;
+  isSolo: boolean;
+}
+
 export type ServerMessage =
   | { type: 'joined'; token: string; passkey: string | null }
   | { type: 'rejected'; reason: RejectReason }
-  | { type: 'table'; view: RoomView }
+  | { type: 'table'; view: RoomView; access: RoomAccess }
   | { type: 'emote'; playerId: string; emote: EmoteId }
   | { type: 'signal'; from: string; data: string };
 
@@ -93,6 +103,7 @@ export interface HoldemPlayerView extends SeatView {
 
 export interface HoldemView {
   game: 'holdem';
+  settings: HoldemSettings;
   youId: string;
   phase: Phase;
   street: Street;
@@ -117,11 +128,12 @@ export interface BantingPlayerView extends SeatView {
   status: BantingStatus;
   cardCount: number;
   cards: Card[] | null;
-  lastMove: string | null;
+  lastMove: BantingMove | null;
 }
 
 export interface BantingView {
   game: 'banting';
+  settings: BantingSettings;
   youId: string;
   phase: BantingTable['phase'];
   roundNumber: number;
@@ -143,10 +155,12 @@ export interface HonestyPlayerView extends SeatView {
 
 export interface HonestyView {
   game: 'honesty';
+  settings: HonestySettings;
   youId: string;
   phase: HonestyTable['phase'];
   roundNumber: number;
   championIds: string[];
+  pendingQuestion: PendingQuestion | null;
   lastQuestion: Question | null;
   deckCount: number;
   newCard: Card | null;
@@ -177,6 +191,7 @@ export function holdemView(table: Table, you: Player, timer: TimerView | null): 
   const revealAll = table.phase === 'runout' || table.showdown;
   return {
     game: 'holdem',
+    settings: table.settings,
     youId: you.id,
     phase: table.phase,
     street: table.street,
@@ -214,6 +229,7 @@ export function bantingView(
 ): BantingView {
   return {
     game: 'banting',
+    settings: table.settings,
     youId: you.id,
     phase: table.phase,
     roundNumber: table.roundNumber,
@@ -240,10 +256,12 @@ export function honestyView(
 ): HonestyView {
   return {
     game: 'honesty',
+    settings: table.settings,
     youId: you.id,
     phase: table.phase,
     roundNumber: table.roundNumber,
     championIds: table.championIds,
+    pendingQuestion: table.pending,
     lastQuestion: table.questions.at(-1) ?? null,
     deckCount: table.deck.length,
     newCard: you.newCard,
@@ -255,7 +273,7 @@ export function honestyView(
       sets: player.sets,
     })),
     turnId: table.turnId,
-    timer,
+    timer: table.pending ? null : timer,
   };
 }
 
@@ -312,12 +330,22 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         ? { type: 'signal', to: value.to, data: value.data }
         : null;
     case 'play':
-      return Array.isArray(value.cards) && value.cards.length <= HAND_SIZE && value.cards.every(isCard)
+      return Array.isArray(value.cards) && value.cards.length <= MAX_HAND_SIZE && value.cards.every(isCard)
         ? { type: 'play', cards: value.cards }
         : null;
     case 'ask':
       return typeof value.targetId === 'string' && isCard(value.card)
         ? { type: 'ask', targetId: value.targetId, card: value.card }
+        : null;
+    case 'configure':
+      return { type: 'configure', settings: value.settings };
+    case 'addBot':
+      return isDifficulty(value.difficulty)
+        ? { type: 'addBot', difficulty: value.difficulty }
+        : null;
+    case 'removeBot':
+      return typeof value.playerId === 'string'
+        ? { type: 'removeBot', playerId: value.playerId }
         : null;
     case 'start':
     case 'pass':

@@ -2,6 +2,12 @@ import type { MouseEvent } from 'react';
 
 const EXIT: KeyframeAnimationOptions = { duration: 150, easing: 'ease-in', fill: 'forwards' };
 
+export function openDialog(dialog: HTMLDialogElement | null): void {
+  if (!dialog) return;
+  dialog.showModal();
+  dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+}
+
 export function closeDialog({ currentTarget }: MouseEvent<HTMLElement>): void {
   const dialog = currentTarget.closest('dialog');
   if (!dialog) return;

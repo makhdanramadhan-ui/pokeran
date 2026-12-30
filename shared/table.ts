@@ -1,11 +1,11 @@
-import { evaluateHand, type Card } from './cards.ts';
+import { evaluateHand, winningHand, type Card, type WinningHand } from './cards.ts';
 import { GAMES } from './games.ts';
+import { DEFAULT_SETUPS, type HoldemSettings } from './settings.ts';
 import { clockwise, isPresent, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = GAMES.holdem.capacity;
-export const STARTING_CHIPS = 1000;
-export const BIG_BLINDS = [20, 40, 60, 100, 200, 400, 800] as const;
+export const BIG_BLINDS = [20, 40, 60, 100, 200, 400, 800, 1600, 3200, 6400] as const;
 export const HANDS_PER_BLIND_LEVEL = 8;
 export const ABSENCE_PENALTY = 100;
 export const MAX_TIMEOUTS = 2;
@@ -38,11 +38,12 @@ export interface TableEvent {
 export interface Winner {
   playerId: string;
   amount: number;
-  hand: { label: string; cards: Card[] } | null;
+  hand: WinningHand | null;
 }
 
 export interface Table {
   game: 'holdem';
+  settings: HoldemSettings;
   phase: Phase;
   street: Street;
   handNumber: number;
@@ -82,9 +83,10 @@ const NEXT_STREET: Record<Street, { street: Street; cards: number } | null> = {
   river: null,
 };
 
-export function createTable(): Table {
+export function createTable(settings: HoldemSettings = DEFAULT_SETUPS.holdem.settings): Table {
   return {
     game: 'holdem',
+    settings,
     phase: 'lobby',
     street: 'preflop',
     handNumber: 0,
@@ -118,6 +120,11 @@ const isAlive = (player: Player) => player.inRound && player.chips > 0 && !playe
 export const isHandRunning = (table: Table) =>
   table.phase === 'betting' || table.phase === 'runout';
 
+export function changeStartingChips(table: Table, startingChips: number): void {
+  table.settings.startingChips = startingChips;
+  for (const player of table.players) player.chips = startingChips;
+}
+
 export const potOf = (table: Table) =>
   table.players.reduce((total, player) => total + player.committed, 0);
 
@@ -126,7 +133,7 @@ export function addPlayer(table: Table, identity: Identity): Player | null {
   if (!seated) return null;
   const player: Player = {
     ...seated,
-    chips: table.roundRunning ? 0 : STARTING_CHIPS,
+    chips: table.roundRunning ? 0 : table.settings.startingChips,
     inRound: false,
     wentAllIn: false,
     left: false,
@@ -211,7 +218,7 @@ function startRound(table: Table): boolean {
   const canStart = entrants.size >= MIN_PLAYERS;
   for (const player of table.players) {
     player.inRound = canStart && entrants.has(player);
-    player.chips = player.inRound || !canStart ? STARTING_CHIPS : 0;
+    player.chips = player.inRound || !canStart ? table.settings.startingChips : 0;
   }
   if (!canStart) return false;
   table.roundRunning = true;
@@ -447,16 +454,16 @@ function buildPots(table: Table): { amount: number; eligible: Player[] }[] {
 
 function settle(table: Table, showdown: boolean): void {
   const winnings = new Map<Player, number>();
-  const hands = new Map(
+  const scores = new Map(
     showdown
       ? table.players
           .filter(isContender)
-          .map((player) => [player, evaluateHand([...player.cards, ...table.board])] as const)
+          .map((player) => [player, evaluateHand([...player.cards, ...table.board]).score] as const)
       : [],
   );
 
   for (const pot of buildPots(table)) {
-    const scoreOf = (player: Player) => hands.get(player)?.score ?? 0;
+    const scoreOf = (player: Player) => scores.get(player) ?? 0;
     const best = Math.max(...pot.eligible.map(scoreOf));
     const winners = clockwise(
       pot.eligible.filter((player) => scoreOf(player) === best),
@@ -471,14 +478,11 @@ function settle(table: Table, showdown: boolean): void {
   }
 
   for (const [player, amount] of winnings) player.chips += amount;
-  table.winners = [...winnings].map(([player, amount]) => {
-    const hand = hands.get(player);
-    return {
-      playerId: player.id,
-      amount,
-      hand: hand ? { label: hand.label, cards: hand.cards } : null,
-    };
-  });
+  table.winners = [...winnings].map(([player, amount]) => ({
+    playerId: player.id,
+    amount,
+    hand: showdown ? winningHand(player.cards, table.board) : null,
+  }));
   table.phase = 'result';
   table.turnId = null;
   table.showdown = showdown;

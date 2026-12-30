@@ -12,6 +12,7 @@ export type GameEvent =
   | { type: 'pass'; playerId: string }
   | { type: 'bomb'; playerId: string; victimId: string | null }
   | { type: 'yourTurn' }
+  | { type: 'question'; playerId: string; targetId: string; card: Card }
   | { type: 'answer'; playerId: string; targetId: string; card: Card; isCorrect: boolean }
   | { type: 'set'; playerId: string; rank: Rank }
   | { type: 'champion'; playerIds: string[] }
@@ -113,6 +114,9 @@ function honestyEvents(previous: HonestyView, next: HonestyView): GameEvent[] {
     const { playerId, targetId, card, isCorrect, completedRank } = question;
     events.push({ type: 'answer', playerId, targetId, card, isCorrect });
     if (completedRank) events.push({ type: 'set', playerId, rank: completedRank });
+  }
+  if (next.pendingQuestion && !previous.pendingQuestion) {
+    events.push({ type: 'question', ...next.pendingQuestion });
   }
   if (isNewRound) {
     const dealt = next.players.reduce((sum, { cardCount }) => sum + cardCount, 0);

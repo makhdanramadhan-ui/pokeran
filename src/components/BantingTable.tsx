@@ -1,5 +1,8 @@
+import { GAMES } from '../../shared/games.ts';
 import type { BantingPlayerView, BantingView } from '../../shared/protocol.ts';
-import { playerName } from '../players.ts';
+import { moveText, playText } from '../format.ts';
+import { messages } from '../i18n/language.ts';
+import { playerName, playerObject, turnText } from '../players.ts';
 import { clockwiseFromYou } from '../scene/layout.ts';
 import { BantingHand } from './BantingHand.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
@@ -18,12 +21,12 @@ export function BantingTable({ view, ...room }: RoomProps<BantingView>) {
     <RoomShell
       {...room}
       view={view}
-      leaveWarning="Poin kamu di meja ini bakal hilang."
       dock={
         <BantingHand
           key={view.roundNumber}
           you={you}
           view={view}
+          access={room.access}
           revision={revision}
           send={(message) => connection.send(message)}
         />
@@ -49,13 +52,14 @@ export function BantingTable({ view, ...room }: RoomProps<BantingView>) {
           </ul>
           {pile && (
             <p className="pot" style={{ left: `${layout.pot.x}%`, top: `${layout.pot.y}%` }}>
-              <strong>{pile.play.label}</strong> dari {playerName(view, pile.playerId)}
+              <strong>{playText(pile.play)}</strong>{' '}
+              {messages().banting.playedBy(playerObject(view, pile.playerId))}
             </p>
           )}
           <div
             className={is3D ? 'visually-hidden' : 'board card-row'}
             role="group"
-            aria-label="Kartu di meja"
+            aria-label={messages().banting.tableCards}
           >
             {pile?.play.cards.map((card) => <PlayingCard key={card} card={card} />)}
           </div>
@@ -75,16 +79,16 @@ export function BantingTable({ view, ...room }: RoomProps<BantingView>) {
 }
 
 function statusText(view: BantingView): string {
+  const { banting: t, room } = messages();
+  const missing = GAMES.banting.minPlayers - view.players.length;
   switch (view.phase) {
     case 'lobby':
-      return view.players.length < 2 ? 'Ajak minimal 1 teman' : 'Semua siap? Mulai aja';
-    case 'playing': {
-      const name = playerName(view, view.turnId);
-      if (!view.pile) return `${name} jalan duluan`;
-      return view.turnId === view.youId ? 'Giliran kamu' : `Giliran ${name}`;
-    }
+      return missing > 0 ? room.invitePlayers(missing) : room.ready;
+    case 'playing':
+      if (view.pile) return turnText(view);
+      return view.turnId === view.youId ? t.youLead : t.leads(playerName(view, view.turnId));
     case 'champion':
-      return `${playerName(view, view.championId)} menang`;
+      return room.won(playerName(view, view.championId));
   }
 }
 
@@ -94,31 +98,32 @@ interface SeatInfoProps {
 }
 
 function CardCount({ player, view }: SeatInfoProps) {
+  const { banting, cards, points } = messages();
   const isIn = player.status === 'playing' || player.status === 'passed';
-  if (view.phase === 'lobby' || !isIn) return <>{player.points} poin</>;
+  if (view.phase === 'lobby' || !isIn) return points(player.points);
   const isAlmostDone = player.cardCount > 0 && player.cardCount <= FEW_CARDS;
   return (
     <span className={isAlmostDone ? 'few-cards' : undefined}>
-      {isAlmostDone && 'Sisa '}
-      {player.cardCount}
-      {!isAlmostDone && ' kartu'}
+      {isAlmostDone ? banting.fewLeft(player.cardCount) : cards(player.cardCount)}
     </span>
   );
 }
 
 function MoveBadge({ player, view }: SeatInfoProps) {
+  const t = messages().room;
+  if (!player.connected || player.away) {
+    return <p className="badge badge-muted">{view.phase === 'playing' ? t.standIn : t.disconnected}</p>;
+  }
   if (player.lastMove) {
     const tone = { playing: 'badge-call', passed: 'badge-muted', out: 'badge-fold', idle: '' };
     return (
-      <p key={player.lastMove} className={`badge ${tone[player.status]}`}>
-        {player.lastMove}
+      <p key={moveText(player.lastMove)} className={`badge ${tone[player.status]}`}>
+        {moveText(player.lastMove)}
       </p>
     );
   }
-  if (!player.connected) return <p className="badge badge-muted">Putus</p>;
-  if (player.away) return <p className="badge badge-muted">Istirahat</p>;
   if (view.phase === 'playing' && player.status === 'idle') {
-    return <p className="badge badge-muted">Nunggu</p>;
+    return <p className="badge badge-muted">{t.waiting}</p>;
   }
   return null;
 }

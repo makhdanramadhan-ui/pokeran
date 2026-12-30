@@ -319,6 +319,10 @@
   white-space: nowrap;
 }
 
+.room-banting .pot {
+  transform: translate(-50%, -95%);
+}
+
 .pot strong {
   color: var(--gold);
   font-size: 1.1rem;
@@ -363,6 +367,69 @@
 .table-message {
   background: rgb(20 4 9 / 0.82);
   font-size: 0.95rem;
+  text-wrap: balance;
+}
+
+.question {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 15.5rem;
+  padding: 0.45rem 0.9rem 0.55rem;
+  border: 2px solid var(--gold-deep);
+  border-radius: 14px;
+  background: rgb(34 9 17 / 0.95);
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.question strong {
+  color: var(--gold);
+  font-size: 1.35rem;
+}
+
+.answer {
+  margin-top: 0.15rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.answer-yes,
+.answer-no {
+  padding: 0 0.7rem;
+  border-radius: 9px;
+  animation: pop 350ms var(--ease-out);
+}
+
+.answer-yes {
+  background: var(--green);
+}
+
+.answer-no {
+  background: var(--red);
+}
+
+.answer-pending {
+  color: var(--text-soft);
+  font-size: 1.05rem;
+  line-height: 1.65rem;
+}
+
+.room-rules {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 0.8rem;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+  text-align: center;
   text-wrap: balance;
 }
 
@@ -459,21 +526,6 @@
 .banner-win strong,
 .banner-lose strong {
   font-size: clamp(2.6rem, 12vw, 4.2rem);
-}
-
-.room-honesty .banner-win,
-.room-honesty .banner-lose {
-  padding-block: 0.1rem 0.4rem;
-}
-
-.room-honesty .banner-win strong,
-.room-honesty .banner-lose strong {
-  font-size: 2.1rem;
-}
-
-.room-honesty .banner-win span,
-.room-honesty .banner-lose span {
-  font-size: 1.05rem;
 }
 
 .banner-allin {
@@ -816,40 +868,7 @@
 
 .raise-amount input {
   flex: 1;
-  min-width: 0;
-  appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-
-.raise-amount input::-webkit-slider-runnable-track {
-  height: 0.55rem;
-  border-radius: 1rem;
-  background: #16050a;
-}
-
-.raise-amount input::-moz-range-track {
-  height: 0.55rem;
-  border-radius: 1rem;
-  background: #16050a;
-}
-
-.raise-amount input::-webkit-slider-thumb {
-  appearance: none;
-  width: 1.8rem;
-  height: 1.8rem;
-  margin-top: -0.63rem;
-  border: 5px dashed var(--paper);
-  border-radius: 50%;
-  background: var(--red);
-}
-
-.raise-amount input::-moz-range-thumb {
-  width: 1.3rem;
-  height: 1.3rem;
-  border: 5px dashed var(--paper);
-  border-radius: 50%;
-  background: var(--red);
+  height: 1.9rem;
 }
 
 .presets > *,
@@ -961,6 +980,7 @@
 }
 
 .hand-hint .countdown {
+  flex: none;
   padding: 0.1rem 0.5rem;
   border-radius: 10px;
   background: var(--gold);
@@ -971,6 +991,25 @@
 }
 
 @media (max-width: 799px) and (orientation: portrait) {
+  .question {
+    max-width: 11.5rem;
+    padding: 0.3rem 0.6rem 0.45rem;
+    font-size: 0.86rem;
+  }
+
+  .question strong {
+    font-size: 1.15rem;
+  }
+
+  .answer {
+    font-size: 1.25rem;
+  }
+
+  .answer-pending {
+    font-size: 0.9rem;
+    line-height: 1.44rem;
+  }
+
   .raise {
     flex-direction: row;
   }
@@ -1202,7 +1241,7 @@
 
 @media (max-height: 540px) and (orientation: landscape) {
   .room {
-    --panel-width: calc(15.5rem + env(safe-area-inset-right));
+    --panel-width: calc(clamp(13rem, 34vw, 15.5rem) + env(safe-area-inset-right));
     grid-template-columns: minmax(0, 1fr) var(--panel-width);
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
@@ -1239,6 +1278,40 @@
     line-height: 1rem;
   }
 
+  .seats:has(> :nth-child(7)) .seat {
+    width: 3.9rem;
+  }
+
+  .seats:has(> :nth-child(7)) :is(.seat-name, .seat-chips) {
+    font-size: 0.68rem;
+  }
+
+  .seats:has(> :nth-child(7)) .badge {
+    padding-inline: 0.3rem;
+    font-size: 0.62rem;
+    line-height: 0.9rem;
+  }
+
+  .question {
+    max-width: 9.4rem;
+    padding: 0.15rem 0.5rem 0.25rem;
+    font-size: 0.78rem;
+    line-height: 1.15;
+  }
+
+  .question strong {
+    font-size: 1rem;
+  }
+
+  .answer {
+    font-size: 0.95rem;
+  }
+
+  .answer-pending {
+    font-size: 0.8rem;
+    line-height: 1.09rem;
+  }
+
   .pot,
   .table-event,
   .table-message,
@@ -1251,7 +1324,7 @@
   }
 
   .table-status {
-    width: 15rem;
+    width: 12rem;
   }
 
   .dock,
@@ -1288,7 +1361,7 @@
 
   .room-banting,
   .room-honesty {
-    --panel-width: calc(17rem + env(safe-area-inset-right));
+    --panel-width: calc(clamp(14rem, 36vw, 17rem) + env(safe-area-inset-right));
   }
 
   .room-banting .dock,
@@ -1325,8 +1398,14 @@
     font-size: 0.9rem;
   }
 
+  .room .orientation-button {
+    top: calc(3rem + env(safe-area-inset-top));
+    right: calc(var(--panel-width) + 0.5rem);
+  }
+
   .dealer-warning {
     font-size: 0.8rem;
+    transform: translate(-50%, 90%);
   }
 
   .you {
@@ -1377,6 +1456,16 @@
 
   .actions .button-primary {
     grid-column: 1 / -1;
+  }
+
+  .room-honesty .actions .button-primary {
+    grid-column: auto;
+  }
+
+  .ask-row .button {
+    min-height: 2.4rem;
+    padding-inline: 0.65rem;
+    font-size: 0.84rem;
   }
 
   .banner {

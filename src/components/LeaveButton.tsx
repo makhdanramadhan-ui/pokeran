@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { closeDialog } from '../closeDialog.ts';
+import { closeDialog } from '../dialogs.ts';
+import { messages } from '../i18n/language.ts';
 import { Icon } from './Icon.tsx';
 import { PlayingCard } from './PlayingCard.tsx';
 import { PopupCard } from './PopupCard.tsx';
@@ -10,13 +11,14 @@ interface LeaveButtonProps {
 }
 
 export function LeaveButton({ warning, onLeave }: LeaveButtonProps) {
+  const t = messages();
   const [isAsking, setIsAsking] = useState(false);
   return (
     <>
       <button
         type="button"
         className="icon-button"
-        aria-label="Keluar"
+        aria-label={t.leave}
         aria-haspopup="dialog"
         onClick={() => setIsAsking(true)}
       >
@@ -25,7 +27,7 @@ export function LeaveButton({ warning, onLeave }: LeaveButtonProps) {
       {isAsking && (
         <PopupCard
           art={<><PlayingCard card="7c" /><PlayingCard card="2d" /></>}
-          title="Yakin mau cabut?"
+          title={t.room.leaveTitle}
           onClose={() => setIsAsking(false)}
         >
           <p>{warning}</p>
@@ -36,15 +38,15 @@ export function LeaveButton({ warning, onLeave }: LeaveButtonProps) {
               data-sound="back"
               onClick={onLeave}
             >
-              Keluar
+              {t.leave}
             </button>
             <button
               type="button"
               className="button button-primary"
-              autoFocus
+              data-autofocus
               onClick={closeDialog}
             >
-              Lanjut main
+              {t.room.keepPlaying}
             </button>
           </div>
         </PopupCard>

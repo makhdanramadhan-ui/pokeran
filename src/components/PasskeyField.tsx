@@ -1,4 +1,5 @@
 import { PASSKEY_LENGTH } from '../../shared/protocol.ts';
+import { messages } from '../i18n/language.ts';
 
 interface PasskeyFieldProps {
   label: string;
@@ -24,7 +25,7 @@ export function PasskeyField({ label, value, onChange, autoFocus = false }: Pass
         spellCheck={false}
         required
       />
-      <span className="field-error">Pass key harus {PASSKEY_LENGTH} karakter tanpa spasi.</span>
+      <span className="field-error">{messages().setup.passkeyInvalid(PASSKEY_LENGTH)}</span>
     </label>
   );
 }

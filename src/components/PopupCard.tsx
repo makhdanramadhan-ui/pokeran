@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { openDialog } from '../dialogs.ts';
 
 interface PopupCardProps {
   art: ReactNode;
@@ -12,7 +13,7 @@ export function PopupCard({ art, title, onClose, children }: PopupCardProps) {
   const titleId = useId();
 
   useEffect(() => {
-    dialog.current?.showModal();
+    openDialog(dialog.current);
   }, []);
 
   return (

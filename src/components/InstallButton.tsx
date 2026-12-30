@@ -1,34 +1,83 @@
-import { promptInstall, useInstallState } from '../install.ts';
+import { closeDialog } from '../dialogs.ts';
+import { messages } from '../i18n/language.ts';
+import { appLink, dismissInstalled, isAndroid, promptInstall, useInstall } from '../install.ts';
 import { DialogButton } from './DialogButton.tsx';
 import { Icon } from './Icon.tsx';
+import { PopupCard } from './PopupCard.tsx';
 
-const LABEL = 'Download aplikasi';
+function OpenAppLink({ className, onClick }: { className: string; onClick?: () => void }) {
+  return (
+    <a
+      className={className}
+      href={appLink}
+      target={isAndroid ? undefined : '_blank'}
+      rel="noopener"
+      data-autofocus
+      onClick={onClick}
+    >
+      {messages().install.open}
+    </a>
+  );
+}
 
 export function InstallButton() {
-  const state = useInstallState();
-  if (state === 'installed') return null;
+  const { state } = useInstall();
+  const t = messages().install;
+  if (state === 'standalone') return null;
+  if (state === 'installed') return <OpenAppLink className="button" />;
 
   const content = (
     <>
       <Icon name="download" />
-      {LABEL}
+      {state === 'installing' ? t.installing : t.button}
     </>
   );
-  if (state === 'promptable') {
+  if (state === 'manual') {
     return (
-      <button type="button" className="button" onClick={promptInstall}>
-        {content}
-      </button>
+      <DialogButton className="button" label={t.button} title={t.guideTitle} trigger={content}>
+        {t.guides.map(([device, steps]) => (
+          <section key={device}>
+            <h3>{device}</h3>
+            <p>{steps}</p>
+          </section>
+        ))}
+      </DialogButton>
     );
   }
   return (
-    <DialogButton className="button" label={LABEL} title="Pasang Pokeran Yuk!" trigger={content}>
-      <h3>iPhone atau iPad</h3>
-      <p>Buka lewat Safari, ketuk tombol Bagikan, lalu pilih "Tambah ke Layar Utama".</p>
-      <h3>Android</h3>
-      <p>Buka lewat Chrome, ketuk menu titik tiga, lalu pilih "Instal aplikasi".</p>
-      <h3>Laptop</h3>
-      <p>Buka lewat Chrome atau Edge, lalu klik ikon instal di ujung kanan kolom alamat.</p>
-    </DialogButton>
+    <button
+      type="button"
+      className="button"
+      disabled={state === 'installing'}
+      onClick={promptInstall}
+    >
+      {content}
+    </button>
+  );
+}
+
+export function InstalledPopup() {
+  const { state, isJustInstalled } = useInstall();
+  const t = messages().install;
+  if (!isJustInstalled || state === 'standalone') return null;
+
+  return (
+    <PopupCard
+      art={<img src="/icon.svg" alt="" width="72" height="72" />}
+      title={t.doneTitle}
+      onClose={dismissInstalled}
+    >
+      <p><strong>{t.doneQuestion}</strong></p>
+      <p>{isAndroid ? t.doneAndroid : t.doneDesktop}</p>
+      <div className="popup-actions">
+        <button type="button" className="button" data-sound="back" onClick={closeDialog}>
+          {t.later}
+        </button>
+        <OpenAppLink
+          className="button button-primary"
+          onClick={isAndroid ? undefined : dismissInstalled}
+        />
+      </div>
+    </PopupCard>
   );
 }

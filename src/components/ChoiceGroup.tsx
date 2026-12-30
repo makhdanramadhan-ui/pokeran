@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
-interface ChoiceGroupProps<Value extends string> {
+type ChoiceValue = string | number | null;
+
+interface ChoiceGroupProps<Value extends ChoiceValue> {
   legend: string;
   name: string;
   value: Value;
@@ -8,7 +10,7 @@ interface ChoiceGroupProps<Value extends string> {
   onChange: (value: Value) => void;
 }
 
-export function ChoiceGroup<Value extends string>({
+export function ChoiceGroup<Value extends ChoiceValue>({
   legend,
   name,
   value,
@@ -21,11 +23,11 @@ export function ChoiceGroup<Value extends string>({
       <legend>{legend}</legend>
       <div className="choices-row">
         {choices.map((choice) => (
-          <label key={choice.value} className="choice">
+          <label key={String(choice.value)} className="choice">
             <input
               type="radio"
               name={name}
-              value={choice.value}
+              value={String(choice.value)}
               checked={choice.value === value}
               onChange={() => onChange(choice.value)}
             />

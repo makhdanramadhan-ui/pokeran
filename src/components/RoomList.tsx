@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { RoomSummary } from '../../shared/protocol.ts';
-import { Icon } from './Icon.tsx';
 import { GAMES, type GameId } from '../../shared/games.ts';
+import { messages } from '../i18n/language.ts';
+import { Icon } from './Icon.tsx';
 
 const REFRESH_MS = 5_000;
 
@@ -47,6 +48,7 @@ interface RoomListProps {
 }
 
 export function RoomList({ game, onJoin }: RoomListProps) {
+  const { games, rooms: t } = messages();
   const { rooms: allRooms, failed } = useRooms();
   const rooms = allRooms?.filter((room) => room.game === game);
   const [search, setSearch] = useState('');
@@ -54,22 +56,18 @@ export function RoomList({ game, onJoin }: RoomListProps) {
 
   return (
     <section className="rooms" aria-labelledby="rooms-title">
-      <h2 id="rooms-title">Meja {GAMES[game].name} yang buka{rooms && ` (${rooms.length})`}</h2>
+      <h2 id="rooms-title">{t.title(games[game].name)}{rooms && ` (${rooms.length})`}</h2>
       <input
         type="search"
-        aria-label="Cari meja"
-        placeholder="Cari kode atau nama pemain"
+        aria-label={t.search}
+        placeholder={t.searchHint}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
-      {failed && <p role="alert">Daftar meja gagal dimuat. Mencoba lagi…</p>}
-      {!rooms && !failed && <p>Memuat daftar meja…</p>}
+      {failed && <p role="alert">{t.failed}</p>}
+      {!rooms && !failed && <p>{t.loading}</p>}
       {rooms && visible.length === 0 && (
-        <p>
-          {rooms.length === 0
-            ? 'Belum ada meja yang buka. Buat meja, nanti muncul di sini.'
-            : 'Nggak ada meja yang cocok.'}
-        </p>
+        <p>{rooms.length === 0 ? t.empty : t.noMatch}</p>
       )}
       <ul>
         {visible.map((room) => (
@@ -81,6 +79,7 @@ export function RoomList({ game, onJoin }: RoomListProps) {
 }
 
 function RoomRow({ room, onJoin }: { room: RoomSummary; onJoin: (code: string) => void }) {
+  const { people, rooms: t } = messages();
   const { capacity } = GAMES[room.game];
   const isFull = room.players.length >= capacity;
   return (
@@ -89,23 +88,24 @@ function RoomRow({ room, onJoin }: { room: RoomSummary; onJoin: (code: string) =
         <p className="room-row-title">
           <strong>
             {room.code}
-            {room.isPrivate && <Icon name="lock" label="Privat, pakai pass key" />}
+            {room.isPrivate && <Icon name="lock" label={t.privateLabel} />}
           </strong>
-          <span>{room.players.length}/{capacity} orang</span>
+          <span>{people(`${room.players.length}/${capacity}`)}
+            {room.botCount > 0 && ` + ${room.botCount} AI`}</span>
         </p>
         <p className="room-row-players">{room.players.join(', ')}</p>
         <p className="room-row-status">
-          {room.playing ? `Lagi main ronde ${room.roundNumber}` : 'Nunggu pemain'}
+          {room.playing ? t.playing(room.roundNumber) : t.waiting}
         </p>
       </div>
       <button
         type="button"
         className="button button-small"
-        aria-label={isFull ? `Meja ${room.code} penuh` : `Gabung ke meja ${room.code}`}
+        aria-label={isFull ? t.fullLabel(room.code) : t.joinLabel(room.code)}
         disabled={isFull}
         onClick={() => onJoin(room.code)}
       >
-        {isFull ? 'Penuh' : 'Gabung'}
+        {isFull ? t.full : messages().setup.join}
       </button>
     </li>
   );

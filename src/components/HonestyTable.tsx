@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { rankText } from '../../shared/cards.ts';
 import type { HonestyPlayerView, HonestyView } from '../../shared/protocol.ts';
 import { cardText } from '../format.ts';
-import { championIds, playerName, playerNames } from '../players.ts';
+import { messages } from '../i18n/language.ts';
+import { championIds, playerName, playerNames, playerObject, turnText } from '../players.ts';
 import { clockwiseFromYou } from '../scene/layout.ts';
 import { HonestyHand } from './HonestyHand.tsx';
 import { RoomShell, type RoomProps } from './RoomShell.tsx';
@@ -14,23 +15,23 @@ export function HonestyTable({ view, ...room }: RoomProps<HonestyView>) {
   const you = view.players.find((player) => player.id === view.youId);
   if (!you) return null;
 
-  const isYourTurn = view.turnId === you.id;
+  const { cards, honesty: t, points } = messages();
+  const isYourTurn = view.turnId === you.id && !view.pendingQuestion;
   const targets = clockwiseFromYou(view).filter(
     (player) => player !== you && player.isPlaying && player.cardCount > 0,
   );
   const target = (isYourTurn && targets.find(({ id }) => id === pickedId)) || null;
-  const { lastQuestion } = view;
 
   return (
     <RoomShell
       {...room}
       view={view}
-      leaveWarning="Kartu kamu balik ke tumpukan dan poin kamu bakal hilang."
       dock={
         <HonestyHand
           key={`${view.roundNumber}:${isYourTurn}`}
           you={you}
           view={view}
+          access={room.access}
           revision={revision}
           targets={targets}
           target={target}
@@ -52,7 +53,7 @@ export function HonestyTable({ view, ...room }: RoomProps<HonestyView>) {
                 isWinner={view.championIds.includes(player.id) || player === target}
                 isDimmed={view.phase === 'playing' && !player.isPlaying}
                 style={{ left: `${layout.seats[index]?.x}%`, top: `${layout.seats[index]?.y}%` }}
-                detail={view.phase === 'lobby' ? `${player.points} poin` : `${player.cardCount} kartu`}
+                detail={view.phase === 'lobby' ? points(player.points) : cards(player.cardCount)}
                 badge={<SetsBadge player={player} view={view} />}
                 onSelect={
                   isYourTurn && targets.includes(player)
@@ -62,18 +63,7 @@ export function HonestyTable({ view, ...room }: RoomProps<HonestyView>) {
               />
             ))}
           </ul>
-          {lastQuestion && view.phase === 'playing' && (
-            <p
-              key={lastQuestion.sequence}
-              className="pot question"
-              style={{ left: `${layout.pot.x}%`, top: `${layout.pot.y}%` }}
-            >
-              {playerName(view, lastQuestion.playerId)} tanya{' '}
-              {playerName(view, lastQuestion.targetId)}:{' '}
-              <strong>{cardText(lastQuestion.card)}</strong>{' '}
-              {lastQuestion.isCorrect ? 'ada!' : 'gaada'}
-            </p>
-          )}
+          <QuestionBox view={view} style={{ left: `${layout.pot.x}%`, top: `${layout.pot.y}%` }} />
           <div
             className="table-status"
             role="status"
@@ -81,12 +71,14 @@ export function HonestyTable({ view, ...room }: RoomProps<HonestyView>) {
           >
             {view.phase === 'playing' && (
               <p className="table-event">
-                {view.deckCount > 0 ? `Sisa tumpukan ${view.deckCount}` : 'Tumpukan habis'}
+                {view.deckCount > 0 ? t.deck(view.deckCount) : t.deckEmpty}
               </p>
             )}
-            <p className={view.phase === 'playing' ? 'table-turn' : 'table-message'}>
-              {statusText(view)}
-            </p>
+            {!view.pendingQuestion && (
+              <p className={view.phase === 'playing' ? 'table-turn' : 'table-message'}>
+                {statusText(view)}
+              </p>
+            )}
           </div>
         </>
       )}
@@ -94,29 +86,58 @@ export function HonestyTable({ view, ...room }: RoomProps<HonestyView>) {
   );
 }
 
+function QuestionBox({ view, style }: { view: HonestyView; style: CSSProperties }) {
+  const { pendingQuestion, lastQuestion } = view;
+  const question = pendingQuestion ?? lastQuestion;
+  if (!question || view.phase !== 'playing') return null;
+  const t = messages().honesty;
+  const [before, after] = t.question;
+  const isYes = !pendingQuestion && lastQuestion?.isCorrect;
+  const tone = pendingQuestion ? 'pending' : isYes ? 'yes' : 'no';
+
+  return (
+    <div className="question" role="status" style={style}>
+      <p>{t.asks(playerName(view, question.playerId), playerObject(view, question.targetId))}</p>
+      <p>
+        {before} <strong>{cardText(question.card)}</strong> {after}
+      </p>
+      <p key={tone} className={`answer answer-${tone}`}>
+        {pendingQuestion ? t.waitingAnswer : isYes ? t.yes : t.no}
+      </p>
+    </div>
+  );
+}
+
 function statusText(view: HonestyView): string {
+  const t = messages().room;
   switch (view.phase) {
     case 'lobby':
-      return view.players.length < 3 ? 'Minimal 3 orang buat mulai' : 'Semua siap? Mulai aja';
+      return view.players.length < 3 ? t.invitePlayers(3 - view.players.length) : t.ready;
     case 'playing':
-      return view.turnId === view.youId ? 'Giliran kamu' : `Giliran ${playerName(view, view.turnId)}`;
+      return turnText(view);
     case 'champion':
-      return `${playerNames(view, championIds(view))} menang`;
+      return t.won(playerNames(view, championIds(view)));
   }
 }
 
 function SetsBadge({ player, view }: { player: HonestyPlayerView; view: HonestyView }) {
-  if (player.sets.length > 0) {
+  const { honesty, room } = messages();
+  if (!player.connected || player.away) {
     return (
-      <p key={player.sets.length} className="badge badge-call">
-        {player.sets.length} set: {player.sets.map(rankText).join(' ')}
+      <p className="badge badge-muted">
+        {view.phase === 'playing' ? room.standIn : room.disconnected}
       </p>
     );
   }
-  if (!player.connected) return <p className="badge badge-muted">Putus</p>;
-  if (player.away) return <p className="badge badge-muted">Istirahat</p>;
+  if (player.sets.length > 0) {
+    return (
+      <p key={player.sets.length} className="badge badge-call">
+        {honesty.sets(player.sets.length, player.sets.map(rankText).join(' '))}
+      </p>
+    );
+  }
   if (view.phase === 'playing' && !player.isPlaying) {
-    return <p className="badge badge-muted">Nunggu</p>;
+    return <p className="badge badge-muted">{room.waiting}</p>;
   }
   return null;
 }

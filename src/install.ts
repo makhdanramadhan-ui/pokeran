@@ -1,30 +1,64 @@
 import { useSyncExternalStore } from 'react';
+import { navigate } from './navigation.ts';
 
 interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<unknown>;
+  prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-type InstallState = 'installed' | 'promptable' | 'manual';
+interface InstallApis {
+  getInstalledRelatedApps?: () => Promise<unknown[]>;
+}
 
-let promptEvent: BeforeInstallPromptEvent | null = null;
-let installed =
-  window.matchMedia('(display-mode: standalone)').matches ||
-  ('standalone' in navigator && navigator.standalone === true);
+interface LaunchQueue {
+  setConsumer(consumer: (launch: { targetURL?: string }) => void): void;
+}
+
+export type InstallState = 'standalone' | 'installed' | 'installing' | 'promptable' | 'manual';
+
+interface InstallSnapshot {
+  state: InstallState;
+  isJustInstalled: boolean;
+}
+
+const standalone = window.matchMedia('(display-mode: standalone)');
+const isStandalone = () =>
+  standalone.matches || ('standalone' in navigator && navigator.standalone === true);
+
 const listeners = new Set<() => void>();
+let promptEvent: BeforeInstallPromptEvent | null = null;
+let snapshot: InstallSnapshot = {
+  state: isStandalone() ? 'standalone' : 'manual',
+  isJustInstalled: false,
+};
 
-function notify(): void {
+function update(state: InstallState, isJustInstalled = false): void {
+  snapshot = { state: isStandalone() ? 'standalone' : state, isJustInstalled };
   for (const listener of listeners) listener();
 }
+
+export const isAndroid = /Android/i.test(navigator.userAgent);
+
+export const appLink = isAndroid
+  ? `intent://${window.location.host}/#Intent;scheme=https;action=android.intent.action.VIEW;end`
+  : '/';
+
+standalone.addEventListener('change', () => update(snapshot.state));
 
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   promptEvent = event as BeforeInstallPromptEvent;
-  notify();
+  update('promptable');
 });
 
-window.addEventListener('appinstalled', () => {
-  installed = true;
-  notify();
+window.addEventListener('appinstalled', () => update('installed', true));
+
+void (navigator as Navigator & InstallApis).getInstalledRelatedApps?.().then((apps) => {
+  if (apps.length > 0) update('installed');
+});
+
+(window as Window & { launchQueue?: LaunchQueue }).launchQueue?.setConsumer(({ targetURL }) => {
+  const path = targetURL ? new URL(targetURL).pathname : '/';
+  if (path !== '/' && path !== window.location.pathname) navigate(path);
 });
 
 function subscribe(listener: () => void): () => void {
@@ -32,16 +66,14 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-function getState(): InstallState {
-  if (installed) return 'installed';
-  return promptEvent ? 'promptable' : 'manual';
-}
+export const useInstall = () => useSyncExternalStore(subscribe, () => snapshot);
 
-export const useInstallState = () => useSyncExternalStore(subscribe, getState);
+export const dismissInstalled = () => update('installed');
 
 export async function promptInstall(): Promise<void> {
   const event = promptEvent;
+  if (!event) return;
   promptEvent = null;
-  await event?.prompt();
-  notify();
+  const { outcome } = await event.prompt();
+  if (snapshot.state === 'promptable') update(outcome === 'accepted' ? 'installing' : 'manual');
 }

@@ -18,6 +18,9 @@ const TABLE_DEPTH = 4;
 
 const listeners = new Set<() => void>();
 let currentPath = window.location.pathname;
+let transitionEnd: Promise<unknown> = Promise.resolve();
+
+export const screenSettled = () => transitionEnd;
 
 function depthOf(path: string): number {
   if (path.startsWith('/meja/')) return TABLE_DEPTH;
@@ -41,7 +44,8 @@ function transitionToCurrentPath({ hasUAVisualTransition }: PopStateEvent): void
   const isBack = depthOf(nextPath) < depthOf(currentPath);
   const isTable = [nextPath, currentPath].some((path) => depthOf(path) === TABLE_DEPTH);
   document.documentElement.dataset.motion = `${isTable ? 'zoom' : 'slide'}-${isBack ? 'back' : 'forward'}`;
-  document.startViewTransition(() => flushSync(showCurrentPath));
+  const { finished } = document.startViewTransition(() => flushSync(showCurrentPath));
+  transitionEnd = finished.catch(() => undefined);
 }
 
 window.addEventListener('popstate', transitionToCurrentPath);

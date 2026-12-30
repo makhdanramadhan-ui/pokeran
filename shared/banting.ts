@@ -1,13 +1,13 @@
-import { rankOf, rankText, suitOf, type Card } from './cards.ts';
+import { rankOf, suitOf, type Card, type Rank } from './cards.ts';
 import { GAMES } from './games.ts';
+import { DEFAULT_SETUPS, type BantingSettings } from './settings.ts';
 import { clockwise, isPresent, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
 
-export const HAND_SIZE = 13;
-export const MIN_BANTING_PLAYERS = 2;
+export const MAX_HAND_SIZE = 13;
 export const MAX_BANTING_TIMEOUTS = 2;
 
 const RANK_ORDER = '3456789TJQKA2';
-const SUIT_ORDER = 'dchs';
+const SUIT_ORDER = 'dhcs';
 const FIVE_CARD_ORDER = ['straight', 'flush', 'fullHouse', 'bomb', 'straightFlush'] as const;
 
 export type PlayKind = 'single' | 'pair' | 'triple' | (typeof FIVE_CARD_ORDER)[number];
@@ -15,28 +15,30 @@ export type PlayKind = 'single' | 'pair' | 'triple' | (typeof FIVE_CARD_ORDER)[n
 export interface Play {
   kind: PlayKind;
   cards: Card[];
-  label: string;
+  rank: Rank;
   power: number;
 }
+
+export type BantingMove = Pick<Play, 'kind' | 'rank'> | 'pass' | 'bombed';
 
 export type BantingStatus = 'idle' | 'playing' | 'passed' | 'out';
 
 export interface BantingPlayer extends SeatedPlayer {
   hand: Card[];
   status: BantingStatus;
-  lastMove: string | null;
+  lastMove: BantingMove | null;
 }
 
 export interface BantingEvent {
   sequence: number;
   playerId: string;
   kind: 'play' | 'pass' | 'bomb' | 'leave';
-  label: string;
   victimId: string | null;
 }
 
 export interface BantingTable {
   game: 'banting';
+  settings: BantingSettings;
   phase: 'lobby' | 'playing' | 'champion';
   roundNumber: number;
   players: BantingPlayer[];
@@ -49,9 +51,12 @@ export interface BantingTable {
   eventCount: number;
 }
 
-export function createBantingTable(): BantingTable {
+export function createBantingTable(
+  settings: BantingSettings = DEFAULT_SETUPS.banting.settings,
+): BantingTable {
   return {
     game: 'banting',
+    settings,
     phase: 'lobby',
     roundNumber: 0,
     players: [],
@@ -86,25 +91,24 @@ export function classify(selection: Card[]): Play | null {
   }
   const [largest] = [...groups.values()].sort((a, b) => b.length - a.length);
   const leader = largest?.at(-1) ?? highest;
-  const name = rankText(rankOf(leader));
+  const rank = rankOf(leader);
   const isOneRank = groups.size === 1;
 
   if (cards.length === 1) {
-    const label = rankOf(highest) === '2' ? 'Poker 2' : name;
-    return { kind: 'single', cards, label, power: strength(highest) };
+    return { kind: 'single', cards, rank, power: strength(highest) };
   }
   if (cards.length === 2 && isOneRank) {
-    return { kind: 'pair', cards, label: `Pair ${name}`, power: strength(highest) };
+    return { kind: 'pair', cards, rank, power: strength(highest) };
   }
   if (cards.length === 3 && isOneRank) {
-    return { kind: 'triple', cards, label: `Tris ${name}`, power: strength(highest) };
+    return { kind: 'triple', cards, rank, power: strength(highest) };
   }
   if (largest?.length === 4 && cards.length <= 5) {
-    return { kind: 'bomb', cards, label: `Bom ${name}`, power: strength(leader) };
+    return { kind: 'bomb', cards, rank, power: strength(leader) };
   }
   if (cards.length !== 5) return null;
   if (largest?.length === 3 && groups.size === 2) {
-    return { kind: 'fullHouse', cards, label: `Full House ${name}`, power: strength(leader) };
+    return { kind: 'fullHouse', cards, rank, power: strength(leader) };
   }
 
   const isFlush = cards.every((card) => suitOf(card) === suitOf(highest));
@@ -114,9 +118,9 @@ export function classify(selection: Card[]): Play | null {
     rankOf(highest) !== '2' &&
     rankValue(highest) - rankValue(lowest) === 4;
   const power = strength(highest);
-  if (isFlush && isStraight) return { kind: 'straightFlush', cards, label: 'Straight Flush', power };
-  if (isFlush) return { kind: 'flush', cards, label: 'Flush', power };
-  if (isStraight) return { kind: 'straight', cards, label: 'Straight', power };
+  if (isFlush && isStraight) return { kind: 'straightFlush', cards, rank: rankOf(highest), power };
+  if (isFlush) return { kind: 'flush', cards, rank: rankOf(highest), power };
+  if (isStraight) return { kind: 'straight', cards, rank: rankOf(highest), power };
   return null;
 }
 
@@ -203,7 +207,7 @@ export function removeBantingPlayer(table: BantingTable, player: BantingPlayer):
   table.players = table.players.filter((other) => other !== player);
   if (!wasIn) return;
 
-  record(table, player, 'leave', 'Keluar');
+  record(table, player, 'leave');
   if (player.hand.includes(table.mustInclude as Card)) table.mustInclude = null;
   if (finishIfAlone(table)) return;
   if (hadTurn) giveTurn(table, player.seat);
@@ -211,6 +215,8 @@ export function removeBantingPlayer(table: BantingTable, player: BantingPlayer):
 
 export function startBantingRound(table: BantingTable, deck: Card[]): boolean {
   if (table.phase === 'playing') return false;
+  const { handSize, starter } = table.settings;
+  const previousChampionId = table.championId;
   table.phase = 'lobby';
   table.pile = null;
   table.turnId = null;
@@ -218,22 +224,28 @@ export function startBantingRound(table: BantingTable, deck: Card[]): boolean {
   table.championId = null;
   table.lastEvent = null;
 
-  const entrants = table.players.filter(isPresent);
-  const canStart = entrants.length >= MIN_BANTING_PLAYERS;
-  for (const player of table.players) {
-    const isEntering = canStart && isPresent(player);
-    player.status = isEntering ? 'playing' : 'idle';
-    player.hand = isEntering ? sortHand(deck.splice(-HAND_SIZE)) : [];
+  const { minPlayers, minPresent } = GAMES.banting;
+  const { players } = table;
+  const canStart =
+    players.length >= minPlayers && players.filter(isPresent).length >= minPresent;
+  for (const player of players) {
+    player.status = canStart ? 'playing' : 'idle';
+    player.hand = canStart ? sortHand(deck.splice(-handSize)) : [];
     player.lastMove = null;
   }
   if (!canStart) return false;
 
-  const [lowest] = sortHand(entrants.flatMap(({ hand }) => hand));
-  const starter = entrants.find(({ hand }) => hand.includes(lowest as Card)) as BantingPlayer;
   table.phase = 'playing';
   table.roundNumber += 1;
-  table.mustInclude = lowest as Card;
-  setTurn(table, starter);
+
+  const champion = players.find(({ id }) => id === previousChampionId);
+  if (starter === 'champion' && champion) {
+    setTurn(table, champion);
+    return true;
+  }
+  const lowest = sortHand(players.flatMap(({ hand }) => hand))[0] as Card;
+  table.mustInclude = lowest;
+  setTurn(table, players.find(({ hand }) => hand.includes(lowest)) as BantingPlayer);
   return true;
 }
 
@@ -252,24 +264,27 @@ export function playCards(table: BantingTable, player: BantingPlayer, selection:
   if (victim) {
     victim.status = 'out';
     victim.hand = [];
-    victim.lastMove = 'Dibantai';
+    victim.lastMove = 'bombed';
   }
   player.hand = player.hand.filter((card) => !selection.includes(card));
-  player.lastMove = play.label;
+  player.lastMove = { kind: play.kind, rank: play.rank };
   table.pile = { playerId: player.id, play };
   table.mustInclude = null;
-  record(table, player, play.kind === 'bomb' ? 'bomb' : 'play', play.label, victim);
+  record(table, player, play.kind === 'bomb' ? 'bomb' : 'play', victim);
 
   if (player.hand.length === 0) finishRound(table, player);
   else if (!finishIfAlone(table)) giveTurn(table, player.seat);
   return true;
 }
 
+export const canAnswer = ({ pile, mustInclude }: BantingTable, player: BantingPlayer): boolean =>
+  !pile || legalPlays(player.hand, pile.play, mustInclude).length > 0;
+
 export function pass(table: BantingTable, player: BantingPlayer): boolean {
   if (table.phase !== 'playing' || table.turnId !== player.id || !table.pile) return false;
   player.status = 'passed';
-  player.lastMove = 'Pass';
-  record(table, player, 'pass', 'Pass');
+  player.lastMove = 'pass';
+  record(table, player, 'pass');
   giveTurn(table, player.seat);
   return true;
 }
@@ -288,7 +303,6 @@ function record(
   table: BantingTable,
   player: BantingPlayer,
   kind: BantingEvent['kind'],
-  label: string,
   victim?: BantingPlayer,
 ): void {
   table.eventCount += 1;
@@ -296,7 +310,6 @@ function record(
     sequence: table.eventCount,
     playerId: player.id,
     kind,
-    label,
     victimId: victim?.id ?? null,
   };
 }

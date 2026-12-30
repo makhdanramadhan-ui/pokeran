@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import type { ClientMessage, HoldemPlayerView, HoldemView } from '../../shared/protocol.ts';
+import type { ClientMessage, HoldemPlayerView, HoldemView, RoomAccess } from '../../shared/protocol.ts';
 import { ABSENCE_PENALTY, type Action, type Options } from '../../shared/table.ts';
 import { formatChips } from '../format.ts';
-import { aiDifficulty } from '../players.ts';
+import { messages } from '../i18n/language.ts';
+import { IdleControls } from './IdleControls.tsx';
 
 interface ControlsProps {
   view: HoldemView;
   you: HoldemPlayerView;
+  access: RoomAccess;
   send: (message: ClientMessage) => void;
 }
 
-export function Controls({ view, you, send }: ControlsProps) {
+export function Controls({ view, you, access, send }: ControlsProps) {
   if (view.options) {
     return (
       <BettingControls
@@ -22,52 +24,29 @@ export function Controls({ view, you, send }: ControlsProps) {
     );
   }
 
-  if (you.away) {
-    return (
-      <div className="controls">
-        <p>
-          {aiDifficulty(view)
-            ? 'Meja dijeda sampai kamu balik.'
-            : `Kamu lagi istirahat. Tiap putaran chip kamu berkurang ${ABSENCE_PENALTY}.`}
-        </p>
-        <button className="button button-primary" onClick={() => send({ type: 'back' })}>
-          Main lagi
-        </button>
-      </div>
-    );
-  }
-  if (view.phase === 'lobby') {
-    const ready = view.players.filter((player) => player.connected && !player.away).length;
-    return (
-      <div className="controls">
-        <p>{ready} pemain siap</p>
-        <button
-          className="button button-primary"
-          disabled={!view.roundRunning && ready < 2}
-          onClick={() => send({ type: 'start' })}
-        >
-          {view.roundRunning ? 'Lanjutkan ronde' : 'Mulai main'}
-        </button>
-      </div>
-    );
-  }
-  return <div className="controls"><p>{waitingText(view, you)}</p></div>;
+  return (
+    <IdleControls
+      you={you}
+      view={view}
+      access={access}
+      awayText={messages().holdem.restingPenalty(ABSENCE_PENALTY)}
+      waitingText={waitingText(view, you)}
+      send={send}
+    />
+  );
 }
 
 function waitingText(view: HoldemView, you: HoldemPlayerView): string {
-  if (view.phase === 'champion') return 'Ronde berikutnya mulai sebentar lagi';
-  if (!you.inRound) return 'Kamu ikut di ronde berikutnya. Nonton dulu ya';
-  if (you.chips === 0 && you.status !== 'allin') {
-    return 'Chip kamu habis. Tunggu sampai ronde ini ada juaranya';
-  }
-  if (view.phase === 'waiting') {
-    return `Lawan lagi putus. Chipnya berkurang ${ABSENCE_PENALTY} tiap 10 detik sampai dia balik`;
-  }
-  if (view.phase === 'result') return 'Kartu berikutnya dibagi sebentar lagi';
-  if (you.status === 'idle') return 'Kamu langsung ikut di pembagian kartu berikutnya';
-  if (you.status === 'folded') return 'Kamu fold. Tunggu kartu berikutnya';
-  if (you.status === 'allin') return 'Kamu all-in';
-  return 'Tunggu giliran kamu';
+  const { holdem: t, room } = messages();
+  if (view.phase === 'champion') return room.nextRoundSoon;
+  if (!you.inRound) return room.joinNextRound;
+  if (you.chips === 0 && you.status !== 'allin') return t.outOfChips;
+  if (view.phase === 'waiting') return t.opponentGone(ABSENCE_PENALTY);
+  if (view.phase === 'result') return t.nextHandSoon;
+  if (you.status === 'idle') return t.joinNextHand;
+  if (you.status === 'folded') return t.folded;
+  if (you.status === 'allin') return t.allIn;
+  return t.wait;
 }
 
 interface BettingControlsProps {
@@ -78,6 +57,7 @@ interface BettingControlsProps {
 
 function BettingControls({ options, view, act }: BettingControlsProps) {
   const { toCall, raise } = options;
+  const t = messages().holdem;
   const [amount, setAmount] = useState(raise?.min ?? 0);
   const potAfterCall = view.pot + toCall;
   const callIsAllIn = view.players.find(({ id }) => id === view.youId)?.chips === toCall;
@@ -97,14 +77,14 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
           <div className="raise-amount">
             <button
               className="button button-small"
-              aria-label="Kurangi taruhan"
+              aria-label={t.lessBet}
               onClick={() => setAmount(clamp(amount - view.bigBlind))}
             >
               −
             </button>
             <input
               type="range"
-              aria-label="Jumlah taruhan"
+              aria-label={t.amount}
               min={raise.min}
               max={raise.max}
               step={raise.max - raise.min > view.bigBlind ? view.bigBlind : 1}
@@ -113,7 +93,7 @@ function BettingControls({ options, view, act }: BettingControlsProps) {
             />
             <button
               className="button button-small"
-              aria-label="Tambah taruhan"
+              aria-label={t.moreBet}
               onClick={() => setAmount(clamp(amount + view.bigBlind))}
             >
               +

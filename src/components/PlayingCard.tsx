@@ -1,7 +1,6 @@
-import { rankOf, rankText, suitOf, type Card, type Suit } from '../../shared/cards.ts';
+import { rankOf, rankText, suitOf, type Card } from '../../shared/cards.ts';
+import { messages } from '../i18n/language.ts';
 import { SUIT_PATHS } from '../suits.ts';
-
-const SUIT_NAMES: Record<Suit, string> = { s: 'sekop', h: 'hati', d: 'wajik', c: 'keriting' };
 
 interface PlayingCardProps {
   card: Card;
@@ -20,7 +19,7 @@ export function PlayingCard({ card, isHighlighted = false }: PlayingCardProps) {
     <span
       className={classes.filter(Boolean).join(' ')}
       role="img"
-      aria-label={`${rank} ${SUIT_NAMES[suit]}`}
+      aria-label={`${rank} ${messages().suits[suit]}`}
     >
       <span className="card-rank">{rank}</span>
       <svg className="card-suit" viewBox="0 0 24 24" aria-hidden="true">

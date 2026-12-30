@@ -1,6 +1,7 @@
 import { isPasskey, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../shared/protocol.ts';
 import { isDifficulty } from '../shared/difficulty.ts';
-import { GAMES, isGameId, type GameId } from '../shared/games.ts';
+import { GAMES, type GameId } from '../shared/games.ts';
+import { parseGameSetup } from '../shared/settings.ts';
 import { LOBBY_NAME, type BotSetup, type Env, type RoomSetup } from './room.ts';
 
 export { Lobby } from './lobby.ts';
@@ -55,12 +56,13 @@ function parseBots(value: unknown, game: GameId): BotSetup | null {
 }
 
 function parseRoomSetup(body: unknown): RoomSetup | null {
-  const { game, passkey, bots } = (body ?? {}) as Record<string, unknown>;
-  if (!isGameId(game)) return null;
+  const { game, settings, passkey, bots } = (body ?? {}) as Record<string, unknown>;
+  const setup = parseGameSetup(game, settings);
+  if (!setup) return null;
   if (passkey != null && !isPasskey(passkey)) return null;
-  const parsedBots = parseBots(bots, game);
+  const parsedBots = parseBots(bots, setup.game);
   if (bots != null && !parsedBots) return null;
-  return { game, passkey: passkey ?? null, bots: parsedBots };
+  return { setup, passkey: passkey ?? null, bots: parsedBots };
 }
 
 async function createRoom(request: Request, env: Env): Promise<Response> {

@@ -1,4 +1,5 @@
 import type { SeatView } from '../../shared/protocol.ts';
+import { messages } from '../i18n/language.ts';
 
 export function Leaderboard({ players, youId }: { players: SeatView[]; youId: string }) {
   const ranked = players.toSorted((a, b) => b.points - a.points);
@@ -10,7 +11,7 @@ export function Leaderboard({ players, youId }: { players: SeatView[]; youId: st
             {ranked.filter((other) => other.points > player.points).length + 1}
           </span>
           <span className="leaderboard-name">{player.name}</span>
-          <strong>{player.points} poin</strong>
+          <strong>{messages().points(player.points)}</strong>
         </li>
       ))}
     </ol>

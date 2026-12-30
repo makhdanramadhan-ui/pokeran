@@ -1,5 +1,6 @@
 import { useId, useRef, type ReactNode } from 'react';
-import { closeDialog } from '../closeDialog.ts';
+import { closeDialog } from '../dialogs.ts';
+import { messages } from '../i18n/language.ts';
 import { Icon } from './Icon.tsx';
 
 interface DialogButtonProps {
@@ -30,7 +31,7 @@ export function DialogButton({ className, label, title, trigger, children }: Dia
           <button
             type="button"
             className="icon-button"
-            aria-label="Tutup"
+            aria-label={messages().close}
             data-sound="back"
             onClick={closeDialog}
           >

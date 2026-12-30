@@ -20,9 +20,12 @@ export const HAND_NAMES = [
 
 export type HandName = (typeof HAND_NAMES)[number];
 
-export interface HandRank {
+export interface HandLabel {
   name: HandName;
-  label: string;
+  ranks: Rank[];
+}
+
+export interface HandRank extends HandLabel {
   cards: Card[];
   score: number;
 }
@@ -40,7 +43,7 @@ export const rankOf = (card: Card) => card[0] as Rank;
 export const suitOf = (card: Card) => card[1] as Suit;
 export const rankText = (rank: Rank) => (rank === 'T' ? '10' : rank);
 const valueOf = (card: Card) => RANKS.indexOf(rankOf(card)) + 2;
-const valueText = (value: number) => rankText(RANKS[value - 2] as Rank);
+const rankAt = (value: number) => RANKS[value - 2] as Rank;
 
 function randomBelow(limit: number): number {
   const ceiling = Math.floor(2 ** 32 / limit) * limit;
@@ -83,21 +86,23 @@ export function evaluateHand(cards: Card[]): HandRank {
   const flushSuit = SUITS.find((suit) => cards.filter((card) => suitOf(card) === suit).length >= 5);
   const flushCards = sorted.filter((card) => suitOf(card) === flushSuit);
 
-  const rank = (category: number, tiebreakers: number[], made: Card[], detail = ''): HandRank => {
-    const name = HAND_NAMES[category] as HandName;
-    return {
-      name,
-      label: detail ? `${name} ${detail}` : name,
-      cards: made,
-      score: scoreOf(category, tiebreakers),
-    };
-  };
+  const rank = (
+    category: number,
+    tiebreakers: number[],
+    made: Card[],
+    ...values: number[]
+  ): HandRank => ({
+    name: HAND_NAMES[category] as HandName,
+    ranks: values.map(rankAt),
+    cards: made,
+    score: scoreOf(category, tiebreakers),
+  });
 
   const straightFlush = findStraight(flushCards);
   if (straightFlush?.high === ACE) return rank(9, [ACE], straightFlush.cards);
   if (straightFlush) {
     const { high, cards: run } = straightFlush;
-    return rank(8, [high], run, `sampai ${valueText(high)}`);
+    return rank(8, [high], run, high);
   }
 
   const byValue = new Map<number, Card[]>();
@@ -116,31 +121,82 @@ export function evaluateHand(cards: Card[]): HandRank {
     sorted.map(valueOf).filter((value) => !used.includes(value)).slice(0, amount);
 
   if (firstCards.length === 4) {
-    return rank(7, [firstValue, ...kickers(1, firstValue)], firstCards, valueText(firstValue));
+    return rank(7, [firstValue, ...kickers(1, firstValue)], firstCards, firstValue);
   }
-  const bothValues = `${valueText(firstValue)} dan ${valueText(secondValue || firstValue)}`;
   if (firstCards.length === 3 && secondCards.length >= 2) {
     const made = [...firstCards, ...secondCards.slice(0, 2)];
-    return rank(6, [firstValue, secondValue], made, bothValues);
+    return rank(6, [firstValue, secondValue], made, firstValue, secondValue);
   }
   if (flushSuit) {
     const made = flushCards.slice(0, 5);
     const values = made.map(valueOf);
-    return rank(5, values, made, `sampai ${valueText(values[0] as number)}`);
+    return rank(5, values, made, values[0] as number);
   }
   const straight = findStraight(sorted);
   if (straight) {
-    return rank(4, [straight.high], straight.cards, `sampai ${valueText(straight.high)}`);
+    return rank(4, [straight.high], straight.cards, straight.high);
   }
   if (firstCards.length === 3) {
-    return rank(3, [firstValue, ...kickers(2, firstValue)], firstCards, valueText(firstValue));
+    return rank(3, [firstValue, ...kickers(2, firstValue)], firstCards, firstValue);
   }
   if (firstCards.length === 2 && secondCards.length === 2) {
     const tiebreakers = [firstValue, secondValue, ...kickers(1, firstValue, secondValue)];
-    return rank(2, tiebreakers, [...firstCards, ...secondCards], bothValues);
+    return rank(2, tiebreakers, [...firstCards, ...secondCards], firstValue, secondValue);
   }
   if (firstCards.length === 2) {
-    return rank(1, [firstValue, ...kickers(3, firstValue)], firstCards, valueText(firstValue));
+    return rank(1, [firstValue, ...kickers(3, firstValue)], firstCards, firstValue);
   }
-  return rank(0, kickers(5), firstCards, valueText(firstValue));
+  return rank(0, kickers(5), firstCards, firstValue);
+}
+
+export interface OwnHand extends HandLabel {
+  cards: Card[];
+  strongerBoardHand: HandLabel | null;
+}
+
+export interface WinningHand {
+  label: HandLabel | null;
+  cards: Card[];
+}
+
+const highestOf = (cards: Card[]) => cards.toSorted((a, b) => valueOf(b) - valueOf(a))[0] as Card;
+
+function isMadeByBoard(hand: HandRank, board: Card[]): boolean {
+  if (board.length === 0) return false;
+  const values = ({ cards }: HandRank) => cards.map(valueOf).join();
+  const boardHand = evaluateHand(board);
+  return boardHand.name === hand.name && values(boardHand) === values(hand);
+}
+
+function handWithoutBoardPairs(hole: Card[], board: Card[]): HandRank {
+  const boardSubsets = board
+    .reduce<Card[][]>(
+      (subsets, card) => [...subsets, ...subsets.map((subset) => [...subset, card])],
+      [[]],
+    )
+    .filter((subset) => new Set(subset.map(rankOf)).size === subset.length);
+  return boardSubsets
+    .map((subset) => ({ subset, hand: evaluateHand([...hole, ...subset]) }))
+    .filter(({ subset, hand }) => !isMadeByBoard(hand, subset))
+    .map(({ hand }) => hand)
+    .reduce((best, hand) => (hand.score > best.score ? hand : best));
+}
+
+export function ownHand(hole: Card[], board: Card[]): OwnHand {
+  const actual = evaluateHand([...hole, ...board]);
+  if (!isMadeByBoard(actual, board)) return { ...actual, strongerBoardHand: null };
+  const own = handWithoutBoardPairs(hole, board);
+  const isBoardWorthNaming =
+    actual.name !== own.name &&
+    HAND_NAMES.indexOf(actual.name) >= HAND_NAMES.indexOf('Two Pair');
+  return { ...own, strongerBoardHand: isBoardWorthNaming ? actual : null };
+}
+
+export function winningHand(hole: Card[], board: Card[]): WinningHand {
+  const best = evaluateHand([...hole, ...board]);
+  const { name, ranks, cards } = best;
+  if (!isMadeByBoard(best, board)) return { label: { name, ranks }, cards };
+  if (best.score === evaluateHand(board).score) return { label: null, cards };
+  const kicker = highestOf(hole);
+  return { label: { name: 'High Card', ranks: [rankOf(kicker)] }, cards: [...cards, kicker] };
 }

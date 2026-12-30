@@ -1,27 +1,17 @@
-import { rankText } from '../../shared/cards.ts';
+import { rankOf, rankText, suitOf } from '../../shared/cards.ts';
 import type { EmoteId } from '../../shared/emotes.ts';
-import { EMOTES } from '../../shared/emotes.ts';
 import type { GameEvent } from '../../shared/gameEvents.ts';
 import type { RoomView } from '../../shared/protocol.ts';
+import { messages } from '../i18n/language.ts';
 import { DEAL_INTERVAL_MS } from '../timing.ts';
 import { playerName, playerNames } from '../players.ts';
 import { gameAudio } from './gameAudio.ts';
 
 const EMOTE_VOICE_DELAY_MS = 700;
 
-const LOSER_LINES = [
-  'Yah, {name} kalah! Kasihan deh!',
-  'Waduh, {name}! Udah all in, kalah pula!',
-  'Dadah {name}! Chipnya buat kita ya!',
-];
-const WINNER_LINES = ['Gila! {name} menang all in!', 'Gokil! {name} sikat semuanya!'];
-const BANKRUPT_LINES = ['{name} bangkrut!', 'Yah, chip {name} ludes!'];
-const BOMB_LINES = ['Bom! {name} dibantai!', 'Duar! Dadah {name}!'];
-const CHAMPION_LINES = ['{name} juaranya!'];
-
 function speak(text: string, { delayMs = 0, pitch = 1.1, rate = 1.1 } = {}): void {
   if (!gameAudio.getSettings().effects || document.hidden || !('speechSynthesis' in window)) return;
-  const voice = speechSynthesis.getVoices().find(({ lang }) => /^(id|in)\b/i.test(lang));
+  const voice = speechSynthesis.getVoices().find(({ lang }) => messages().voice.test(lang));
   if (!voice) return;
   const line = new SpeechSynthesisUtterance(text);
   line.voice = voice;
@@ -39,7 +29,7 @@ function playMove(event: Extract<GameEvent, { type: 'move' }>, name: string): vo
     case 'allin':
       gameAudio.play('allIn');
       gameAudio.duckMusic();
-      speak(`${name} all in!`, { delayMs: 1_900, pitch: 1.3, rate: 1.2 });
+      speak(messages().speech.allIn(name), { delayMs: 1_900, pitch: 1.3, rate: 1.2 });
       break;
     case 'bet':
     case 'raise':
@@ -58,6 +48,7 @@ function playMove(event: Extract<GameEvent, { type: 'move' }>, name: string): vo
 }
 
 export function announce(event: GameEvent, view: RoomView, delayMs: number): void {
+  const { speech, suits } = messages();
   let name = '';
   if ('playerId' in event) name = playerName(view, event.playerId);
   if ('playerIds' in event) name = playerNames(view, event.playerIds);
@@ -89,22 +80,28 @@ export function announce(event: GameEvent, view: RoomView, delayMs: number): voi
       gameAudio.play('bomb');
       gameAudio.duckMusic();
       if (event.victimId) {
-        speak(pick(BOMB_LINES, playerName(view, event.victimId)), { delayMs: 900, pitch: 1.3 });
+        speak(pick(speech.bombed, playerName(view, event.victimId)), { delayMs: 900, pitch: 1.3 });
       }
       break;
-    case 'answer': {
-      const target = playerName(view, event.targetId);
+    case 'question': {
+      const { targetId, card } = event;
+      gameAudio.play('place');
+      speak(
+        speech.question(playerName(view, targetId), rankText(rankOf(card)), suits[suitOf(card)]),
+      );
+      break;
+    }
+    case 'answer':
       gameAudio.play(event.isCorrect ? 'win' : 'wrong');
-      speak(event.isCorrect ? `Kena! ${target} punya!` : 'Gaada!', {
+      speak(event.isCorrect ? speech.yes : speech.no, {
         delayMs: 150,
         pitch: event.isCorrect ? 1.3 : 0.8,
       });
       break;
-    }
     case 'set':
       gameAudio.play('allInWin', { delayMs });
       gameAudio.duckMusic();
-      speak(`Jadi! ${name} kumpulin empat ${rankText(event.rank)}!`, {
+      speak(speech.set(name, rankText(event.rank)), {
         delayMs: delayMs + 900,
         pitch: 1.3,
       });
@@ -118,28 +115,28 @@ export function announce(event: GameEvent, view: RoomView, delayMs: number): voi
     case 'allInWin':
       gameAudio.play('allInWin', { delayMs });
       gameAudio.duckMusic();
-      speak(pick(WINNER_LINES, name), { delayMs: delayMs + 1_300, pitch: 1.25 });
+      speak(pick(speech.winners, name), { delayMs: delayMs + 1_300, pitch: 1.25 });
       break;
     case 'allInLose':
       gameAudio.play('allInLose', { delayMs });
       gameAudio.duckMusic();
-      speak(pick(LOSER_LINES, name), { delayMs: delayMs + 1_200, pitch: 1.3 });
+      speak(pick(speech.losers, name), { delayMs: delayMs + 1_200, pitch: 1.3 });
       break;
     case 'bankrupt':
       gameAudio.play('bankrupt', { delayMs });
-      speak(pick(BANKRUPT_LINES, name), { delayMs: delayMs + 1_100, pitch: 0.8 });
+      speak(pick(speech.bankrupt, name), { delayMs: delayMs + 1_100, pitch: 0.8 });
       break;
     case 'champion':
       gameAudio.play('champion', { delayMs });
       gameAudio.duckMusic();
-      speak(pick(CHAMPION_LINES, name), { delayMs: delayMs + 1_600, pitch: 1.2 });
+      speak(pick(speech.champion, name), { delayMs: delayMs + 1_600, pitch: 1.2 });
       break;
   }
 }
 
 export function announceEmote(emote: EmoteId): void {
   gameAudio.playEmote(emote);
-  speak(EMOTES[emote].text, {
+  speak(messages().emotes[emote], {
     delayMs: EMOTE_VOICE_DELAY_MS,
     pitch: 0.9 + Math.random() * 0.6,
     rate: 1.15,

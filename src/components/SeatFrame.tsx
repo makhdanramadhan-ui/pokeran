@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { RoomView, SeatView } from '../../shared/protocol.ts';
+import { messages } from '../i18n/language.ts';
 import { Countdown } from './Countdown.tsx';
 import { Icon } from './Icon.tsx';
 import { TurnTimer } from './TurnTimer.tsx';
@@ -48,7 +49,7 @@ export function SeatFrame({
       {children}
       <div className="seat-tag">
         <p className="seat-name">
-          <span>{player.id === view.youId ? 'Kamu' : player.name}</span>
+          <span>{player.id === view.youId ? messages().you : player.name}</span>
           {marker}
           {player.voice !== 'off' && <Icon name={player.voice === 'live' ? 'mic' : 'micOff'} />}
         </p>
@@ -57,7 +58,7 @@ export function SeatFrame({
       </div>
       {isTurn && view.timer ? (
         <p className="badge badge-turn">
-          Mikir <Countdown key={revision} remaining={view.timer.remaining} />
+          {messages().room.thinking} <Countdown key={revision} remaining={view.timer.remaining} />
         </p>
       ) : (
         badge
@@ -66,7 +67,7 @@ export function SeatFrame({
         <button
           type="button"
           className="seat-select"
-          aria-label={`Tanya ${player.name}`}
+          aria-label={messages().honesty.askLabel(player.name)}
           onClick={onSelect}
         />
       )}

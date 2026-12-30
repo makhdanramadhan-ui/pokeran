@@ -1,9 +1,10 @@
-import { evaluateHand } from '../../shared/cards.ts';
+import { ownHand } from '../../shared/cards.ts';
 import type { HoldemPlayerView, HoldemView } from '../../shared/protocol.ts';
-import type { TableEvent } from '../../shared/table.ts';
-import { formatChips } from '../format.ts';
+import type { Winner } from '../../shared/table.ts';
+import { formatChips, handText } from '../format.ts';
 import { highlightedCards } from '../highlights.ts';
-import { playerName } from '../players.ts';
+import { messages } from '../i18n/language.ts';
+import { playerName, turnText } from '../players.ts';
 import { clockwiseFromYou } from '../scene/layout.ts';
 import { Controls } from './Controls.tsx';
 import { Countdown } from './Countdown.tsx';
@@ -20,12 +21,19 @@ export function HoldemTable({ view, ...room }: RoomProps<HoldemView>) {
     <RoomShell
       {...room}
       view={view}
-      subtitle={`blind ${formatChips(view.bigBlind / 2)}/${formatChips(view.bigBlind)}`}
-      leaveWarning="Chip dan poin kamu di meja ini bakal hilang."
+      subtitle={messages().room.blinds(
+        formatChips(view.bigBlind / 2),
+        formatChips(view.bigBlind),
+      )}
       dock={
         <>
           <YourHand you={you} view={view} revision={revision} />
-          <Controls view={view} you={you} send={(message) => connection.send(message)} />
+          <Controls
+            view={view}
+            you={you}
+            access={room.access}
+            send={(message) => connection.send(message)}
+          />
         </>
       }
     >
@@ -45,7 +53,7 @@ export function HoldemTable({ view, ...room }: RoomProps<HoldemView>) {
           </ul>
           {view.pot > 0 && (
             <p className="pot" style={{ left: `${layout.pot.x}%`, top: `${layout.pot.y}%` }}>
-              Pot <strong>{formatChips(view.pot)}</strong>
+              {messages().holdem.pot} <strong>{formatChips(view.pot)}</strong>
             </p>
           )}
           <BoardCards view={view} isVisible={!is3D} />
@@ -62,7 +70,7 @@ export function HoldemTable({ view, ...room }: RoomProps<HoldemView>) {
 function BoardCards({ view, isVisible }: { view: HoldemView; isVisible: boolean }) {
   const highlighted = highlightedCards(view);
   return (
-    <div className={isVisible ? 'board card-row' : 'visually-hidden'} role="group" aria-label="Kartu bandar">
+    <div className={isVisible ? 'board card-row' : 'visually-hidden'} role="group" aria-label={messages().holdem.board}>
       {view.board.map((card) => (
         <PlayingCard key={card} card={card} isHighlighted={highlighted.includes(card)} />
       ))}
@@ -70,45 +78,30 @@ function BoardCards({ view, isVisible }: { view: HoldemView; isVisible: boolean 
   );
 }
 
-function eventText({ move, amount }: TableEvent): string {
-  switch (move) {
-    case 'raise':
-      return `raise ke ${formatChips(amount)}`;
-    case 'call':
-    case 'bet':
-    case 'blind':
-      return `${move} ${formatChips(amount)}`;
-    case 'allin':
-      return `all-in ${formatChips(amount)}`;
-    case 'leave':
-      return 'keluar';
-    case 'fold':
-    case 'check':
-      return move;
-  }
-}
-
 function statusText(view: HoldemView): string {
+  const { holdem: t, room } = messages();
   switch (view.phase) {
     case 'lobby':
-      if (view.roundRunning) return 'Ronde dijeda';
-      return view.players.length < 2 ? 'Ajak minimal 1 teman' : 'Semua siap? Mulai aja';
+      if (view.roundRunning) return t.paused;
+      return view.players.length < 2 ? room.invitePlayers(1) : room.ready;
     case 'waiting':
-      return 'Nunggu yang putus balik';
+      return t.waitingForReturn;
     case 'betting':
-      return view.turnId === view.youId ? 'Giliran kamu' : `Giliran ${playerName(view, view.turnId)}`;
+      return turnText(view);
     case 'runout':
-      return 'Sisa kartu dibuka';
+      return t.runout;
     case 'result':
-      return view.winners
-        .map(({ playerId, amount, hand }) => {
-          const reason = hand ? ` dengan ${hand.label}` : '';
-          return `${playerName(view, playerId)} dapat ${formatChips(amount)}${reason}`;
-        })
-        .join(', ');
+      return view.winners.map((winner) => winnerText(view, winner)).join(', ');
     case 'champion':
       return '';
   }
+}
+
+function winnerText(view: HoldemView, { playerId, amount, hand }: Winner): string {
+  const t = messages().holdem;
+  const name = playerName(view, playerId);
+  if (hand && !hand.label) return t.potShared(name, formatChips(amount));
+  return t.potWon(name, formatChips(amount), hand?.label ? handText(hand.label) : null);
 }
 
 function TableStatus({ view, style }: { view: HoldemView; style: { left: string; top: string } }) {
@@ -119,7 +112,7 @@ function TableStatus({ view, style }: { view: HoldemView; style: { left: string;
     <div className="table-status" role="status" style={style}>
       {event && (
         <p key={event.sequence} className="table-event">
-          {playerName(view, event.playerId)} {eventText(event)}
+          {playerName(view, event.playerId)} {messages().holdem.events[event.move](formatChips(event.amount))}
         </p>
       )}
       {text && <p className={view.phase === 'betting' ? 'table-turn' : 'table-message'}>{text}</p>}
@@ -129,8 +122,8 @@ function TableStatus({ view, style }: { view: HoldemView; style: { left: string;
 
 function YourHand({ you, view, revision }: { you: HoldemPlayerView; view: HoldemView; revision: number }) {
   const cards = you.cards ?? [];
-  const hand = cards.length > 0 ? evaluateHand([...cards, ...view.board]) : null;
-  const isFromBoard = hand?.cards.every((card) => !cards.includes(card));
+  const hand = cards.length > 0 ? ownHand(cards, view.board) : null;
+  const { holdem: t, room } = messages();
   const highlighted = highlightedCards(view);
   return (
     <div className={`you ${you.status === 'folded' ? 'you-folded' : ''}`}>
@@ -142,13 +135,15 @@ function YourHand({ you, view, revision }: { you: HoldemPlayerView; view: Holdem
         </div>
       )}
       <div className="you-info">
-        <p className="you-chips">{formatChips(you.chips)} <small>chip</small></p>
-        {hand && <p className="you-hand">{hand.label}</p>}
-        {isFromBoard && <p className="you-hand-source">cuma dari kartu meja</p>}
+        <p className="you-chips">{formatChips(you.chips)} <small>{t.chips}</small></p>
+        {hand && <p className="you-hand">{handText(hand)}</p>}
+        {hand?.strongerBoardHand && (
+          <p className="you-hand-source">{t.boardOwns(handText(hand.strongerBoardHand))}</p>
+        )}
       </div>
       {view.turnId === you.id && view.timer && (
         <p className="your-turn">
-          Giliran kamu <Countdown key={revision} remaining={view.timer.remaining} isTicking />
+          {room.yourTurn} <Countdown key={revision} remaining={view.timer.remaining} isTicking />
         </p>
       )}
     </div>

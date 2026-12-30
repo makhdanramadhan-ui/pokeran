@@ -1,51 +1,41 @@
-import type { ReactNode } from 'react';
-import type { Card, HandName } from '../../shared/cards.ts';
 import type { GameId } from '../../shared/games.ts';
-import { HANDS_PER_BLIND_LEVEL, STARTING_CHIPS } from '../../shared/table.ts';
-import { formatChips } from '../format.ts';
-import { Icon } from './Icon.tsx';
-import { PlayingCard } from './PlayingCard.tsx';
-
-export interface TutorialStep {
-  title: string;
-  content: ReactNode;
-}
-
-function CardRow({ cards, highlighted = [] }: { cards: Card[]; highlighted?: Card[] }) {
-  return (
-    <span className="card-row">
-      {cards.map((card) => (
-        <PlayingCard key={card} card={card} isHighlighted={highlighted.includes(card)} />
-      ))}
-    </span>
-  );
-}
+import { HANDS_PER_BLIND_LEVEL } from '../../shared/table.ts';
+import {
+  CardRow,
+  CombinationList,
+  holdemHands,
+  IconList,
+  type Combination,
+  type TutorialStep,
+} from './parts.tsx';
 
 const TOOLS_STEP: TutorialStep = {
   title: 'Ramein mejanya',
   content: (
-    <ul className="tutorial-tools">
-      <li><Icon name="smile" /><span>Ejek lawan pakai emote.</span></li>
-      <li><Icon name="mic" /><span>Nyalakan mic buat ngobrol langsung.</span></li>
-      <li><Icon name="share" /><span>Ajak teman lewat link meja.</span></li>
-      <li><Icon name="sound" /><span>Atur musik dan efek suara.</span></li>
-      <li><Icon name="help" /><span>Buka tutorial ini lagi kapan saja.</span></li>
-    </ul>
+    <IconList
+      items={[
+        ['smile', 'Ejek lawan pakai emote.'],
+        ['mic', 'Nyalakan mic buat ngobrol langsung.'],
+        ['share', 'Ajak teman lewat link meja.'],
+        ['sound', 'Atur musik, efek suara, dan bahasa.'],
+        ['help', 'Buka tutorial ini lagi kapan saja.'],
+      ]}
+    />
   ),
 };
 
-const HANDS: [HandName, Card[], string][] = [
-  ['Royal Flush', ['As', 'Ks', 'Qs', 'Js', 'Ts'], '10 sampai A, lambang sama'],
-  ['Straight Flush', ['9h', '8h', '7h', '6h', '5h'], 'berurutan, lambang sama'],
-  ['Four of a Kind', ['Qs', 'Qh', 'Qd', 'Qc'], 'empat angka sama'],
-  ['Full House', ['Ks', 'Kh', 'Kd', '7c', '7h'], 'tiga sama + sepasang'],
-  ['Flush', ['Ad', 'Jd', '8d', '6d', '2d'], 'lima lambang sama'],
-  ['Straight', ['Ts', '9d', '8c', '7h', '6s'], 'lima angka berurutan'],
-  ['Three of a Kind', ['8s', '8h', '8d'], 'tiga angka sama'],
-  ['Two Pair', ['Js', 'Jd', '5c', '5h'], 'dua pasang'],
-  ['One Pair', ['Ah', 'Ac'], 'sepasang'],
-  ['High Card', ['Ks'], 'tidak ada pasangan, kartu terbesar'],
-];
+const HANDS = holdemHands({
+  'Royal Flush': '10 sampai A, lambang sama',
+  'Straight Flush': 'berurutan, lambang sama',
+  'Four of a Kind': 'empat angka sama',
+  'Full House': 'tiga sama + sepasang',
+  Flush: 'lima lambang sama',
+  Straight: 'lima angka berurutan',
+  'Three of a Kind': 'tiga angka sama',
+  'Two Pair': 'dua pasang',
+  'One Pair': 'sepasang',
+  'High Card': 'tidak ada pasangan, kartu terbesar',
+});
 
 const HOLDEM_STEPS: TutorialStep[] = [
   {
@@ -55,8 +45,8 @@ const HOLDEM_STEPS: TutorialStep[] = [
         <CardRow cards={['As', 'Ah', 'Kd']} />
         <p>
           Habisin chip semua lawan. Tiap ronde semua orang mulai dari{' '}
-          <strong>{formatChips(STARTING_CHIPS)} chip gratis</strong>. Orang terakhir yang masih
-          punya chip dapat <strong>1 poin</strong> di leaderboard, lalu ronde baru mulai lagi.
+          <strong>chip gratis yang sama banyak</strong>. Jumlahnya diatur pembuat meja. Orang
+          terakhir yang masih punya chip dapat <strong>1 poin</strong> di leaderboard, lalu ronde baru mulai lagi.
         </p>
         <p>
           Chipnya cuma mainan, bukan uang asli. Bandarnya sengaja iblis, biar inget kalau{' '}
@@ -109,39 +99,30 @@ const HOLDEM_STEPS: TutorialStep[] = [
           <div><dt className="badge badge-fold">Fold</dt><dd>nyerah, tunggu kartu berikutnya</dd></div>
         </dl>
         <p>
-          Waktu mikirnya <strong>10 detik</strong>. Kalau habis, kamu otomatis check atau fold. Dua
-          kali kehabisan waktu, kamu dianggap istirahat sampai menekan "Main lagi".
+          Waktu mikirnya <strong>diatur pembuat meja</strong>. Kalau habis, kamu otomatis check
+          atau fold. Dua kali kehabisan waktu, kamu dianggap istirahat sampai menekan "Main lagi".
         </p>
       </>
     ),
   },
   {
     title: 'Urutan kartu, dari yang terkuat',
-    content: (
-      <ol className="tutorial-hands">
-        {HANDS.map(([name, cards, meaning]) => (
-          <li key={name}>
-            <span><strong>{name}</strong>{meaning}</span>
-            <CardRow cards={cards} />
-          </li>
-        ))}
-      </ol>
-    ),
+    content: <CombinationList combinations={HANDS} />,
   },
   {
-    title: 'Pair-nya dari mana?',
+    title: 'Pair-nya punya siapa?',
     content: (
       <>
         <div className="tutorial-example">
           <span>Kartu kamu</span>
-          <CardRow cards={['8s', 'Jh']} />
+          <CardRow cards={['8s', 'Jh']} highlighted={['Jh']} />
           <span>Kartu meja</span>
-          <CardRow cards={['2d', '5s', 'Kd', '5h', '3c']} highlighted={['5s', '5h']} />
+          <CardRow cards={['2d', '5s', 'Kd', '5h', '3c']} />
         </div>
         <p>
-          Kartu kamu tidak berpasangan, tapi di meja ada dua angka 5. Hasilnya tetap{' '}
-          <strong>One Pair 5</strong>, dan semua pemain juga punya pair itu. Penentunya jadi kartu
-          terbesar masing-masing.
+          Dua angka 5 itu <strong>punya bandar</strong> dan kepakai semua orang, jadi bukan pair
+          kamu. Kamu masih <strong>High Card J</strong>. Baru jadi One Pair kalau di meja keluar 8
+          atau J.
         </p>
         <p>Kartu yang membentuk susunan kamu selalu diberi garis emas.</p>
       </>
@@ -165,7 +146,7 @@ const HOLDEM_STEPS: TutorialStep[] = [
   TOOLS_STEP,
 ];
 
-const FIVE_CARD_PLAYS: [string, Card[], string][] = [
+const FIVE_CARD_PLAYS: Combination[] = [
   ['Straight Flush', ['5h', '6h', '7h', '8h', '9h'], 'berurutan, lambang sama'],
   ['Bom', ['8d', '8c', '8h', '8s'], 'empat angka sama, boleh tambah 1 kartu bebas'],
   ['Full House', ['7d', '7c', '7h', 'Kc', 'Ks'], 'tiga sama + sepasang'],
@@ -180,7 +161,8 @@ const BANTING_STEPS: TutorialStep[] = [
       <>
         <CardRow cards={['2s', 'Ah', 'Kd']} />
         <p>
-          Main 2 sampai 4 orang, masing-masing dapat <strong>13 kartu</strong>. Yang paling dulu
+          Main <strong>pas 4 orang</strong>, masing-masing dapat <strong>13 kartu</strong>, kecuali
+          pembuat meja pilih 7 atau 10. Yang paling dulu
           habis menang ronde dan dapat <strong>1 poin</strong>, lalu ronde baru mulai lagi.
         </p>
         <p>
@@ -198,7 +180,7 @@ const BANTING_STEPS: TutorialStep[] = [
           <span>Angka, dari terkecil: 3, 4, 5 sampai K, A, lalu 2</span>
           <CardRow cards={['3d', '9c', 'Kh', 'As', '2s']} highlighted={['2s']} />
           <span>Kalau angkanya sama, lihat lambang. Ini dari terkecil:</span>
-          <CardRow cards={['8d', '8c', '8h', '8s']} highlighted={['8s']} />
+          <CardRow cards={['8d', '8h', '8c', '8s']} highlighted={['8s']} />
         </div>
         <p>
           Kartu terkecil <strong>3 wajik</strong>, kartu terbesar <strong>2 sekop</strong>. Kartu 2
@@ -225,31 +207,28 @@ const BANTING_STEPS: TutorialStep[] = [
   },
   {
     title: 'Kombinasi lima kartu, dari yang terkuat',
-    content: (
-      <ol className="tutorial-hands">
-        {FIVE_CARD_PLAYS.map(([name, cards, meaning]) => (
-          <li key={name}>
-            <span><strong>{name}</strong>{meaning}</span>
-            <CardRow cards={cards} />
-          </li>
-        ))}
-      </ol>
-    ),
+    content: <CombinationList combinations={FIVE_CARD_PLAYS} />,
   },
   {
     title: 'Jalannya permainan',
     content: (
       <ol className="tutorial-list">
-        <li>Pemegang <strong>kartu terkecil</strong> jalan duluan dan wajib menyertakannya.</li>
+        <li>
+          Pemegang <strong>kartu terkecil</strong> jalan duluan dan wajib menyertakannya. Pembuat
+          meja juga bisa kasih giliran pertama ke juara ronde lalu.
+        </li>
         <li>
           Berikutnya harus keluarin <strong>jenis yang sama tapi lebih tinggi</strong>. Pair lawan
           pair, lima kartu lawan lima kartu.
         </li>
-        <li>Nggak punya atau mau nahan? <strong>Pass</strong>, lalu tunggu putaran baru.</li>
+        <li>
+          Mau nahan kartu? <strong>Pass</strong>, lalu tunggu putaran baru. Kalau nggak punya yang
+          lebih tinggi, kamu otomatis pass.
+        </li>
         <li>Semua lawan pass? Yang terakhir keluarin kartu bebas mulai lagi.</li>
         <li>
-          Waktu mikir <strong>20 detik</strong>. Kalau habis, otomatis pass atau kartu terkecil yang
-          keluar.
+          Waktu mikir <strong>diatur pembuat meja</strong>. Kalau habis, otomatis pass atau kartu
+          terkecil yang keluar.
         </li>
       </ol>
     ),
@@ -275,12 +254,14 @@ const BANTING_STEPS: TutorialStep[] = [
     title: 'Cara pilih kartunya',
     content: (
       <>
-        <ul className="tutorial-tools">
-          <li><Icon name="cards" /><span>Ketuk kartu buat milih, ketuk lagi buat batal.</span></li>
-          <li><Icon name="help" /><span><strong>Saran</strong> milihin kartu paling hemat.</span></li>
-          <li><Icon name="trophy" /><span><strong>Keluarin</strong> nyala kalau pilihan kamu sah.</span></li>
-        </ul>
-        <p>Kalau koneksi putus, kamu otomatis pass. Begitu balik, langsung main lagi.</p>
+        <IconList
+          items={[
+            ['cards', 'Ketuk kartu buat milih, ketuk lagi buat batal.'],
+            ['help', <><strong>Saran</strong> milihin kartu paling hemat.</>],
+            ['trophy', <><strong>Keluarin</strong> nyala kalau pilihan kamu sah.</>],
+          ]}
+        />
+        <p>Kalau koneksi putus, AI mainin kartu kamu dulu. Begitu balik, kamu langsung lanjut.</p>
       </>
     ),
   },
@@ -326,7 +307,7 @@ const HONESTY_STEPS: TutorialStep[] = [
       <dl className="tutorial-moves">
         <div>
           <dt className="badge badge-call">Ada</dt>
-          <dd>kartunya langsung pindah ke kamu, dan kamu boleh nanya lagi</dd>
+          <dd>kartunya pindah ke kamu, dan kamu boleh nanya lagi</dd>
         </div>
         <div>
           <dt className="badge badge-fold">Gaada</dt>
@@ -340,11 +321,11 @@ const HONESTY_STEPS: TutorialStep[] = [
     content: (
       <>
         <p>
-          Semua pertanyaan kelihatan di meja. Kalau Budi nanya J sekop, berarti{' '}
+          Semua pertanyaan kelihatan di meja selama 3 detik sebelum dijawab. Kalau Budi nanya J sekop, berarti{' '}
           <strong>Budi pasti pegang J</strong>. Giliran kamu, rebut J-nya!
         </p>
         <p>
-          Waktu mikir <strong>20 detik</strong>. Kalau habis, tebakannya dipilih acak.
+          Waktu mikir <strong>diatur pembuat meja</strong>. Kalau habis, tebakannya dipilih acak.
         </p>
         <p>Kartu kamu habis padahal tumpukan masih ada? Kamu otomatis ambil 1 kartu.</p>
       </>
@@ -353,7 +334,7 @@ const HONESTY_STEPS: TutorialStep[] = [
   TOOLS_STEP,
 ];
 
-export const TUTORIAL_STEPS: Record<GameId, TutorialStep[]> = {
+export const ID_TUTORIALS: Record<GameId, TutorialStep[]> = {
   holdem: HOLDEM_STEPS,
   banting: BANTING_STEPS,
   honesty: HONESTY_STEPS,

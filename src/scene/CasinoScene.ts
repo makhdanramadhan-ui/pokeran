@@ -279,6 +279,9 @@ export class CasinoScene {
         this.floorShow.start('win');
         this.shakeUntil = performance.now() + 500;
         break;
+      case 'question':
+        this.actors.get(event.playerId)?.perform('interact-right');
+        break;
       case 'answer':
         this.passCard(event);
         this.actors.get(event.playerId)?.perform(event.isCorrect ? 'cheer' : 'slump', event.isCorrect ? 4 : 1);

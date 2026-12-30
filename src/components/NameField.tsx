@@ -1,4 +1,5 @@
 import { MAX_NAME_LENGTH } from '../../shared/protocol.ts';
+import { messages } from '../i18n/language.ts';
 
 interface NameFieldProps {
   value: string;
@@ -7,9 +8,10 @@ interface NameFieldProps {
 }
 
 export function NameField({ value, onChange, autoFocus = false }: NameFieldProps) {
+  const t = messages().setup;
   return (
     <label className="field">
-      Nama kamu
+      {t.name}
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -19,7 +21,7 @@ export function NameField({ value, onChange, autoFocus = false }: NameFieldProps
         autoFocus={autoFocus}
         required
       />
-      <span className="field-error">Isi nama kamu dulu.</span>
+      <span className="field-error">{t.nameMissing}</span>
     </label>
   );
 }

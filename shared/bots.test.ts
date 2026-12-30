@@ -5,6 +5,7 @@ import {
   createBantingTable,
   pass,
   playCards,
+  removeBantingPlayer,
   startBantingRound,
 } from './banting.ts';
 import { chooseBantingPlay } from './bantingBot.ts';
@@ -55,9 +56,10 @@ test('equity separates strong, weak, and unbeatable hands', () => {
 
 test('hard capsa bots slaughter a two whenever they hold a bomb', () => {
   const table = createBantingTable();
-  for (const id of ['a', 'b']) addBantingPlayer(table, { id, token: '', name: id });
+  for (const id of ['a', 'b', 'c', 'd']) addBantingPlayer(table, { id, token: '', name: id });
   startBantingRound(table, shuffledDeck());
-  const [victim, bomber] = table.players;
+  const [victim, bomber, ...others] = table.players;
+  for (const other of others) removeBantingPlayer(table, other);
   assert.ok(victim && bomber);
   victim.hand = cards('2s 9d');
   bomber.hand = cards('5d 5c 5h 5s 7d 8c');

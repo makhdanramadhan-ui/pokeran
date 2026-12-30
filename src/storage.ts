@@ -1,10 +1,13 @@
 import type { GameId } from '../shared/games.ts';
 
 const WELCOME_KEY = 'pokeran:welcome';
+const LANGUAGE_KEY = 'pokeran:language';
 const NAME_KEY = 'pokeran:name';
 const LAST_ROOM_KEY = 'pokeran:last-room';
 const tokenKey = (code: string) => `pokeran:token:${code}`;
 
+export const loadLanguage = () => localStorage.getItem(LANGUAGE_KEY);
+export const saveLanguage = (language: string) => localStorage.setItem(LANGUAGE_KEY, language);
 export const loadName = () => localStorage.getItem(NAME_KEY) ?? '';
 export const saveName = (name: string) => localStorage.setItem(NAME_KEY, name.trim());
 export const loadToken = (code: string) => localStorage.getItem(tokenKey(code));

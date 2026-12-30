@@ -1,8 +1,4 @@
-export const DIFFICULTIES = {
-  easy: { name: 'Easy', tagline: 'Santai, sering ceroboh' },
-  medium: { name: 'Medium', tagline: 'Main rapi, jarang salah' },
-  hard: { name: 'Hard', tagline: 'Hitung peluang, bisa gertak' },
-} as const;
+export const DIFFICULTIES = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
 
 export type Difficulty = keyof typeof DIFFICULTIES;
 

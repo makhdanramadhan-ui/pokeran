@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { playUiSounds } from './audio/uiSounds.ts';
+import { reloadAfterDeploy } from './staleBuild.ts';
 import './styles.css';
 import './table.css';
 
@@ -12,6 +13,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js');
 }
 
+reloadAfterDeploy();
 playUiSounds();
 
 createRoot(root).render(

@@ -11,7 +11,6 @@ function hasBanner(event: GameEvent): boolean {
     case 'move':
       return event.move === 'allin';
     case 'bomb':
-    case 'answer':
     case 'set':
     case 'allInWin':
     case 'allInLose':

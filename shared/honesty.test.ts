@@ -4,7 +4,8 @@ import { shuffledDeck, type Card } from './cards.ts';
 import { DIFFICULTIES, type Difficulty } from './difficulty.ts';
 import {
   addHonestyPlayer,
-  ask,
+  answerQuestion,
+  ask as startAsking,
   askableCards,
   askOnTimeout,
   createHonestyTable,
@@ -15,6 +16,12 @@ import {
   type HonestyTable,
 } from './honesty.ts';
 import { chooseQuestion } from './honestyBot.ts';
+
+function ask(table: HonestyTable, player: HonestyPlayer, targetId: string, card: Card): boolean {
+  const isAsked = startAsking(table, player, targetId, card);
+  if (isAsked) answerQuestion(table);
+  return isAsked;
+}
 
 const cards = (text: string) => text.split(' ').filter(Boolean) as Card[];
 
@@ -51,7 +58,10 @@ const allCards = (table: HonestyTable) => [
 ];
 
 test('hand size follows the number of players', () => {
-  assert.deepEqual([3, 4, 5, 6, 7, 8, 9, 10].map(handSizeFor), [5, 5, 5, 4, 3, 3, 3, 3]);
+  const sizes = [3, 4, 5, 6, 7, 8, 9, 10];
+  assert.deepEqual(sizes.map((size) => handSizeFor(size, null)), [5, 5, 5, 4, 3, 3, 3, 3]);
+  assert.deepEqual(sizes.map((size) => handSizeFor(size, 4)), [4, 4, 4, 4, 3, 3, 3, 3]);
+  assert.deepEqual(sizes.map((size) => handSizeFor(size, 5)), [5, 5, 5, 5, 3, 3, 3, 3]);
   for (const size of [3, 6, 10]) {
     const table = newTable(size);
     startHonestyRound(table, shuffledDeck());
@@ -73,6 +83,39 @@ test('only missing suits of ranks in hand can be asked', () => {
   assert.equal(ask(table, seat(table, 0), 'p0', 'Js'), false);
   assert.equal(ask(table, seat(table, 1), 'p0', 'Jh'), false);
   assert.equal(table.questions.length, 0);
+});
+
+test('a question stays open until it is answered', () => {
+  const table = tableWith('2s 3s', 'Jh Kc', 'Js 4d', '5d');
+  assert.ok(startAsking(table, seat(table, 0), 'p1', 'Js'));
+  assert.deepEqual(table.pending, { playerId: 'p0', targetId: 'p1', card: 'Js' });
+  assert.equal(table.questions.length, 0);
+  assert.ok(seat(table, 1).hand.includes('Js'));
+  assert.equal(startAsking(table, seat(table, 0), 'p2', 'Js'), false);
+  answerQuestion(table);
+  assert.equal(table.pending, null);
+  assert.ok(seat(table, 0).hand.includes('Js'));
+});
+
+test('a leaving player voids only a question they are part of', () => {
+  const openQuestion = () => {
+    const table = tableWith('2s 3s', 'Jh Kc', 'Js 4d', '5d', '6d');
+    startAsking(table, seat(table, 0), 'p1', 'Js');
+    return table;
+  };
+  const withoutAsker = openQuestion();
+  removeHonestyPlayer(withoutAsker, seat(withoutAsker, 0));
+  assert.equal(withoutAsker.pending, null);
+  assert.equal(withoutAsker.turnId, 'p1');
+
+  const withoutTarget = openQuestion();
+  removeHonestyPlayer(withoutTarget, seat(withoutTarget, 1));
+  assert.equal(withoutTarget.pending, null);
+  assert.equal(withoutTarget.turnId, 'p0');
+
+  const withoutBystander = openQuestion();
+  removeHonestyPlayer(withoutBystander, seat(withoutBystander, 2));
+  assert.ok(withoutBystander.pending);
 });
 
 test('a correct guess takes the card and keeps the turn', () => {
@@ -138,7 +181,10 @@ function playRound(levels: (Difficulty | 'timeout')[], round: number): string[] 
     assert.ok(++turns < 5_000);
     const player = table.players.find(({ id }) => id === table.turnId) as HonestyPlayer;
     const level = levelOf(player.id);
-    if (level === 'timeout' || !level) askOnTimeout(table);
+    if (level === 'timeout' || !level) {
+      askOnTimeout(table);
+      answerQuestion(table);
+    }
     else {
       const guess = chooseQuestion(table, player, level);
       assert.ok(guess && ask(table, player, guess.targetId, guess.card));
@@ -158,7 +204,7 @@ test('rounds always end with thirteen sets for every table size', () => {
 
 test('stronger bots win more often', () => {
   const winsOf = (strong: Difficulty, weak: Difficulty) => {
-    const wins = Array.from({ length: 150 }, (_, round) =>
+    const wins = Array.from({ length: 1_000 }, (_, round) =>
       playRound([strong, weak, strong, weak], round),
     ).flat();
     return wins.filter((level) => level === strong).length / wins.length;

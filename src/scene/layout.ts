@@ -13,7 +13,7 @@ const YOUR_ANGLE = Math.PI / 2;
 const DEALER_ANGLE = -Math.PI / 2;
 const SIDE_ARC = (150 * Math.PI) / 180;
 
-const PORTRAIT_ASPECT_LIMIT = 1.2;
+const PORTRAIT_ASPECT_LIMIT = 1;
 
 export const isPortrait = (aspect: number) => aspect < PORTRAIT_ASPECT_LIMIT;
 export const shapeFor = (aspect: number) => (isPortrait(aspect) ? PORTRAIT : LANDSCAPE);

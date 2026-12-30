@@ -1,90 +1,104 @@
 # Pokeran Yuk!
 
-Main di https://pokeran.lynx-akhdan.workers.dev
+A multiplayer card game for the browser, played around a 3D casino table. It runs on phones and desktops and needs no account: pick a game, open a table, share the link, and play.
 
-Main kartu bareng teman di browser, di HP maupun laptop. Tanpa login: pilih mode, buat meja, bagikan link atau kodenya, isi nama, main.
+**Play it at https://pokeran.lynx-akhdan.workers.dev**
 
-- **Texas Hold'em**: 2 sampai 10 orang, pakai chip gratis.
-- **Poker** (capsa banting): 2 sampai 4 orang, tanpa chip dan taruhan.
-- **Kartu Kejujuran**: 3 sampai 10 orang, tebak kartu lawan dan kumpulkan empat kembar.
+| Game | Players | Summary |
+| --- | --- | --- |
+| Texas Hold'em | 2 to 10 | Classic no-limit Hold'em with free chips |
+| Poker (Big Two, known in Indonesia as *capsa banting*) | Exactly 4 | Shed all your cards first, no betting |
+| Honesty Cards | 3 to 10 | Ask for cards and collect four of a kind |
 
-Semua mode bisa dimainkan online atau lawan AI dengan tingkat Easy, Medium, dan Hard.
+Every game can be played online or against AI opponents at Easy, Medium, or Hard. The interface is available in Indonesian and English, and each player chooses their own language.
 
-Chip gratis dari game dan tidak punya nilai uang. Tidak ada pembelian, deposit, atau penarikan. Bandarnya sengaja berbentuk iblis sebagai pengingat bahwa judi sungguhan itu haram.
+Chips are free and have no monetary value. There are no purchases, deposits, or withdrawals. The dealer is a devil on purpose, as a reminder never to gamble for real.
 
-## Aturan Texas Hold'em
+## Features
 
-- Tiap ronde semua pemain mulai dengan 1.000 chip.
-- Bandar membagikan 2 kartu ke tiap pemain dan membuka 5 kartu bersama.
-- Chip habis berarti gugur dan menonton sampai ronde selesai.
-- Orang terakhir yang masih punya chip dapat 1 poin di leaderboard meja. Ronde berikutnya mulai otomatis, tanpa batas.
-- Pemain yang baru gabung di tengah ronde ikut mulai ronde berikutnya.
-- Blind mulai 10/20 dan naik tiap 8 kali bagi kartu supaya ronde ada ujungnya.
-- Pemain yang putus atau istirahat dilewati dan kehilangan 100 chip tiap kali bagi kartu. Begitu balik, ia langsung ikut pembagian berikutnya. Kalau lawan yang tersisa cuma satu dan sedang putus, potongannya jalan tiap 10 detik.
-- Meja publik dan privat sama-sama tampil di daftar meja modenya. Meja privat ditandai gembok dan butuh pass key 4 karakter. Salah 5 kali berarti menunggu 1 menit.
-- Waktu berpikir 10 detik. Lewat dari itu otomatis check atau fold. Dua kali berturut-turut, pemain dianggap istirahat sampai menekan "Main lagi".
-- Kalau koneksi putus, kursi dan chip tetap tersimpan di browser yang sama.
-- Kursi pemain yang terputus bisa diambil pemain baru kalau meja penuh.
-- Meja dihapus setelah kosong sekitar 6 jam.
+- 3D casino table with an animated dealer and players, built with three.js
+- Public and private tables. Private tables are listed too, but require a 4-character pass key
+- AI players that the table owner can add or remove at any time. Friends who join take over an AI seat
+- Peer-to-peer voice chat over WebRTC
+- Emotes, music, and sound effects
+- Interactive tutorial for each game
+- Automatic reconnection to the same seat
+- Installable as an app (PWA)
 
-## Aturan Poker (capsa banting)
+## Tables
 
-- Tiap pemain dapat 13 kartu. Yang pertama habis dapat 1 poin, lalu ronde baru mulai otomatis.
-- Urutan angka: 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A, 2. Urutan lambang: wajik, keriting, hati, sekop.
-- Pemegang kartu terkecil yang dibagikan jalan pertama dan wajib menyertakannya.
-- Yang sah: satu kartu, pair, tris, atau lima kartu (straight, flush, full house, bom, straight flush). Kartu 2 tidak boleh dipakai di straight.
-- Lawan dengan jenis yang sama dan lebih tinggi, atau pass. Yang pass menunggu putaran baru. Kalau semua pass, pemain terakhir bebas memulai.
-- Bom adalah empat angka sama, boleh ditambah satu kartu bebas. Bom membantai kartu 2, pair 2, dan tris 2: yang menaruhnya langsung kalah di ronde itu.
-- Waktu berpikir 20 detik. Lewat dari itu otomatis pass, atau mengeluarkan kartu terkecil kalau sedang memulai.
-- Pemain yang putus otomatis pass dan langsung bisa main lagi begitu kembali.
+- The person who creates a table owns it. Only the owner can start the game and manage AI players. If the owner disconnects, another connected player takes over until they return.
+- The owner chooses the time per turn, from 1 to 20 seconds, and can change the table settings until the game starts.
+- Rounds continue without a limit. The winner of each round earns 1 point on the table leaderboard.
+- When a person joins a table that has AI players, they replace one of them and continue with its cards or chips.
+- After five wrong pass keys, further attempts are blocked for one minute.
+- Empty tables are deleted after about six hours.
 
-## Aturan Kartu Kejujuran
+## Rules
 
-- 52 kartu tanpa joker. 3 sampai 5 pemain dapat 5 kartu, 6 pemain dapat 4, 7 sampai 10 pemain dapat 3.
-- Pemain yang mendapat giliran menunjuk satu lawan dan menanyakan satu kartu: angkanya harus ia pegang, lambangnya harus yang belum ia punya.
-- Server yang menjawab, jadi tidak ada yang bisa berbohong. Kalau ada, kartunya langsung pindah dan penanya boleh bertanya lagi. Kalau tidak ada, penanya mengambil 1 kartu dari tumpukan dan giliran pindah.
-- Empat kartu dengan angka sama menjadi 1 set. Setelah 13 set terkumpul, pemilik set terbanyak dapat 1 poin. Kalau seri, semuanya dapat 1 poin.
-- Pemain yang kartunya habis mengambil 1 kartu saat gilirannya, selama tumpukan masih ada.
-- Kartu milik pemain yang keluar dikembalikan ke tumpukan.
-- Waktu berpikir 20 detik. Lewat dari itu, pertanyaannya dipilih acak.
+### Texas Hold'em
 
-## Lawan AI
+- Every round starts with the same number of chips, from 500 to 10,000 as chosen by the owner.
+- Each player receives two cards, and the dealer reveals five shared cards. The best five-card hand wins.
+- A player without chips is out until the next round. The last player with chips wins the round.
+- Blinds start at 10/20 and increase every 8 hands.
+- When time runs out, the player checks or folds. After two timeouts in a row they are marked as away.
+- Players who are offline or away are skipped and lose 100 chips per hand. They rejoin on the next hand after returning.
+- The hand shown next to your cards only counts combinations that use at least one of your own cards. A pair that lies entirely on the board belongs to everyone, so it is not shown as yours.
 
-- AI berjalan di server dan hanya memakai kartunya sendiri serta informasi yang terlihat di meja.
-- Hold'em: AI memperkirakan peluang menang dengan simulasi. Easy sering salah hitung, Hard menghitung harga taruhan dan sesekali menggertak.
-- Poker: Easy asal keluar, Medium memilih kartu terendah yang sah, Hard merencanakan sisa kartunya.
-- Kartu Kejujuran: Easy lebih sering menebak acak, Medium mengingat 10 pertanyaan terakhir, Hard mengingat semuanya.
-- Permainan dijeda selama tidak ada pemain manusia yang aktif.
+### Poker (Big Two)
 
-## Fitur
+- Each player receives 13 cards, or 7 or 10 if the owner prefers shorter rounds. The first player without cards wins.
+- Ranks from low to high: 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A, 2.
+- Suits from low to high: diamonds, hearts, clubs, spades.
+- The holder of the lowest card starts and must include it. The owner can also let the previous winner start.
+- Valid plays are a single card, a pair, a triple, or a five-card hand: straight, flush, full house, bomb, or straight flush. A straight cannot contain a 2.
+- An answer must be of the same type and higher. Players who cannot answer pass automatically. When everyone else has passed, the last player to play leads with anything.
+- A bomb is four cards of one rank, with one optional extra card. It beats a single, pair, or triple of 2s, and knocks the player who played them out of the round.
 
-- Meja kasino 3D dengan bandar dan karakter pemain (three.js).
-- Voice chat antar pemain lewat WebRTC. Suara tidak melewati server game.
-- Emote untuk mengejek lawan, musik santai, dan efek suara tiap aksi.
-- Tutorial untuk pengunjung baru, bisa dilewati dan dibuka lagi dari tombol tanda tanya.
+### Honesty Cards
 
-## Struktur
+- The game uses a standard 52-card deck without jokers.
+- With 3 to 6 players, the owner can deal 3, 4, or 5 cards each. By default players receive 5, or 4 at a table of six. With 7 or more players, everyone receives 3.
+- On your turn, choose an opponent and ask for one card. You must hold its rank, and you must not hold that exact card.
+- The question is shown to everyone for three seconds before the server answers, so nobody can lie.
+- If the opponent has the card, you take it and ask again. Otherwise you draw one card and the turn passes.
+- Four cards of one rank form a set. When all 13 sets are complete, the player with the most sets wins. Tied players each earn a point.
 
-| Folder | Isi |
+### Disconnections in Poker and Honesty Cards
+
+The AI plays for a disconnected player until they return or leave. A returning player continues with the cards that remain. If a player leaves a Poker game for good, an AI player keeps the seat so that the table still has four players.
+
+## AI opponents
+
+AI players run on the server and only use their own cards and information that is visible at the table.
+
+| Game | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Texas Hold'em | Often misjudges its odds | Estimates its odds by simulation | Weighs the price of each bet and sometimes bluffs |
+| Poker | Plays any legal combination | Plays the lowest legal combination | Plans the rest of its hand |
+| Honesty Cards | Mostly guesses | Remembers the last 10 questions | Remembers every question |
+
+## Architecture
+
+| Path | Contents |
 | --- | --- |
-| `shared/` | Aturan permainan, penilaian kartu, dan format pesan |
-| `worker/` | Cloudflare Worker, satu Durable Object per meja dan satu untuk daftar meja |
-| `src/` | Antarmuka React |
+| `shared/` | Game rules, hand evaluation, AI, and the message protocol |
+| `worker/` | Cloudflare Worker with one Durable Object per table and one for the table list |
+| `src/` | React interface and the three.js scene |
 
-Situs ini juga PWA, jadi bisa dipasang sebagai aplikasi lewat tombol "Download aplikasi" di halaman depan.
+The server is authoritative. It shuffles with `crypto.getRandomValues`, validates every move, and sends each browser only the cards its player is allowed to see. Voice audio travels directly between players and does not pass through the game server.
 
-Kartu dikocok di server dengan `crypto.getRandomValues`. Browser hanya menerima kartu miliknya sendiri sampai kartu dibuka.
+## Development
 
-## Menjalankan
-
-Butuh Node.js 24 atau lebih baru.
+Requires Node.js 24 or later.
 
 ```sh
 npm install
 npm run dev
 ```
 
-## Pemeriksaan
+Run the checks before committing:
 
 ```sh
 npm run typecheck
@@ -92,31 +106,31 @@ npm run lint
 npm test
 ```
 
-## Deploy
+## Deployment
 
 ```sh
 npx wrangler login
 npm run deploy
 ```
 
-Voice chat memakai STUN. Di sebagian jaringan seluler, sambungan langsung antar pemain diblokir dan butuh relay TURN. Buat TURN key di dashboard Cloudflare (Realtime), lalu simpan sebagai secret:
+Voice chat uses STUN by default. Some mobile networks block direct connections and need a TURN relay. To enable one, create a TURN key under Realtime in the Cloudflare dashboard and store it as secrets:
 
 ```sh
 npx wrangler secret put TURN_KEY_ID
 npx wrangler secret put TURN_KEY_API_TOKEN
 ```
 
-## Kredit aset
+## Credits
 
-| Aset | Pembuat | Lisensi |
+| Asset | Author | License |
 | --- | --- | --- |
-| Karakter dan mesin kasino (Mini Characters, Mini Arcade), suara kartu dan chip (Casino Audio), suara tombol (Interface Sounds) | [Kenney](https://kenney.nl) | CC0 |
-| Musik "Chill (Loopable)" dan "Jazz improvisation looped" | [Alex McCulloch / Pro Sensory](https://opengameart.org/users/pro-sensory) | CC0 |
-| Musik "Coffee House Bump" | [oatcog](https://opengameart.org/content/coffee-house-bump) | CC0 |
-| Rekaman emote: tawa, tangis, ayam, marah, alarm, tepuk tangan, menguap | [Joseph Sardin, BigSoundBank](https://bigsoundbank.com) | CC0 |
-| Sorakan "Cheers" | [AuraVoice](https://opengameart.org/content/cheers-0) | CC0 |
-| Tawa "Maniacal Laughter Pack 1" | [Nocturnal_Vanguard](https://opengameart.org/content/maniacal-laughter-pack-1) | CC0 |
+| Characters and casino machines (Mini Characters, Mini Arcade), card and chip sounds (Casino Audio), button sounds (Interface Sounds) | [Kenney](https://kenney.nl) | CC0 |
+| Music: "Chill (Loopable)" and "Jazz improvisation looped" | [Alex McCulloch / Pro Sensory](https://opengameart.org/users/pro-sensory) | CC0 |
+| Music: "Coffee House Bump" | [oatcog](https://opengameart.org/content/coffee-house-bump) | CC0 |
+| Emote recordings: laugh, cry, chicken, anger, alarm, applause, yawn | [Joseph Sardin, BigSoundBank](https://bigsoundbank.com) | CC0 |
+| "Cheers" | [AuraVoice](https://opengameart.org/content/cheers-0) | CC0 |
+| "Maniacal Laughter Pack 1" | [Nocturnal_Vanguard](https://opengameart.org/content/maniacal-laughter-pack-1) | CC0 |
 | "OoOoOoOoOoOoOo" | [OpenGameArt](https://opengameart.org/content/oooooooooooooo) | CC0 |
-| Free Crowd Cheering Sounds, dipotong dan dicampur | [Gregor Quendel](https://gregorquendel.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| Suara bom, salah tebak, dan pindah layar | Dibuat sendiri dengan sintesis | CC0 |
-| Teriakan "All in!", disintesis dengan [Piper](https://github.com/OHF-Voice/piper1-gpl) dari suara LibriTTS-R | [LibriTTS-R](http://www.openslr.org/141/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Free Crowd Cheering Sounds, trimmed and mixed | [Gregor Quendel](https://gregorquendel.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Bomb, wrong guess, and screen transition sounds | Synthesized for this project | CC0 |
+| "All in!" shout, synthesized with [Piper](https://github.com/OHF-Voice/piper1-gpl) from a LibriTTS-R voice | [LibriTTS-R](http://www.openslr.org/141/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

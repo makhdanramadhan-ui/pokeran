@@ -1,8 +1,11 @@
 import { rankOf, RANKS, suitOf, SUITS, type Card, type Rank } from './cards.ts';
 import { GAMES } from './games.ts';
+import { DEFAULT_SETUPS, type HonestySettings } from './settings.ts';
 import { clockwise, isPresent, takeSeat, type Identity, type SeatedPlayer } from './seating.ts';
 
 export const MAX_HONESTY_TIMEOUTS = 2;
+export const MAX_PLAYERS_WITH_CHOSEN_HAND = 6;
+const CROWDED_HAND_SIZE = 3;
 const SET_SIZE = SUITS.length;
 
 export interface HonestyPlayer extends SeatedPlayer {
@@ -12,21 +15,26 @@ export interface HonestyPlayer extends SeatedPlayer {
   newCard: Card | null;
 }
 
-export interface Question {
-  sequence: number;
+export interface PendingQuestion {
   playerId: string;
   targetId: string;
   card: Card;
+}
+
+export interface Question extends PendingQuestion {
+  sequence: number;
   isCorrect: boolean;
   completedRank: Rank | null;
 }
 
 export interface HonestyTable {
   game: 'honesty';
+  settings: HonestySettings;
   phase: 'lobby' | 'playing' | 'champion';
   roundNumber: number;
   players: HonestyPlayer[];
   deck: Card[];
+  pending: PendingQuestion | null;
   questions: Question[];
   questionCount: number;
   turnId: string | null;
@@ -34,13 +42,17 @@ export interface HonestyTable {
   championIds: string[];
 }
 
-export function createHonestyTable(): HonestyTable {
+export function createHonestyTable(
+  settings: HonestySettings = DEFAULT_SETUPS.honesty.settings,
+): HonestyTable {
   return {
     game: 'honesty',
+    settings,
     phase: 'lobby',
     roundNumber: 0,
     players: [],
     deck: [],
+    pending: null,
     questions: [],
     questionCount: 0,
     turnId: null,
@@ -49,9 +61,9 @@ export function createHonestyTable(): HonestyTable {
   };
 }
 
-export function handSizeFor(playerCount: number): number {
-  if (playerCount <= 5) return 5;
-  return playerCount === 6 ? 4 : 3;
+export function handSizeFor(playerCount: number, chosen: HonestySettings['handSize']): number {
+  if (playerCount > MAX_PLAYERS_WITH_CHOSEN_HAND) return CROWDED_HAND_SIZE;
+  return chosen ?? (playerCount === MAX_PLAYERS_WITH_CHOSEN_HAND ? 4 : 5);
 }
 
 const order = (card: Card) => RANKS.indexOf(rankOf(card)) * SET_SIZE + SUITS.indexOf(suitOf(card));
@@ -89,8 +101,16 @@ export function removeHonestyPlayer(
     table.deck.splice(Math.floor(random() * (table.deck.length + 1)), 0, card);
   }
   const remaining = table.players.filter(({ isPlaying }) => isPlaying);
-  if (remaining.length < 2) finishRound(table, remaining);
-  else if (table.turnId === player.id) giveTurn(table, clockwise(table.players, player.seat));
+  const isQuestionVoid = [table.pending?.playerId, table.pending?.targetId].includes(player.id);
+  if (isQuestionVoid) table.pending = null;
+  if (remaining.length < 2) {
+    finishRound(table, remaining);
+  } else if (table.turnId === player.id) {
+    giveTurn(table, clockwise(table.players, player.seat));
+  } else if (isQuestionVoid) {
+    const asker = remaining.filter(({ id }) => id === table.turnId);
+    giveTurn(table, [...asker, ...clockwise(table.players, player.seat)]);
+  }
 }
 
 export function startHonestyRound(table: HonestyTable, deck: Card[]): boolean {
@@ -98,13 +118,16 @@ export function startHonestyRound(table: HonestyTable, deck: Card[]): boolean {
   table.phase = 'lobby';
   table.turnId = null;
   table.championIds = [];
+  table.pending = null;
   table.questions = [];
 
-  const entrants = table.players.filter(isPresent);
-  const canStart = entrants.length >= GAMES.honesty.minPlayers;
-  const handSize = handSizeFor(entrants.length);
+  const entrants = table.players;
+  const { minPlayers, minPresent } = GAMES.honesty;
+  const canStart =
+    entrants.length >= minPlayers && entrants.filter(isPresent).length >= minPresent;
+  const handSize = handSizeFor(entrants.length, table.settings.handSize);
   for (const player of table.players) {
-    player.isPlaying = canStart && isPresent(player);
+    player.isPlaying = canStart;
     player.hand = player.isPlaying ? sorted(deck.splice(-handSize)) : [];
     player.sets = [];
     player.newCard = null;
@@ -126,9 +149,20 @@ export function ask(
   targetId: string,
   card: Card,
 ): boolean {
-  if (table.phase !== 'playing' || table.turnId !== player.id) return false;
+  if (table.phase !== 'playing' || table.turnId !== player.id || table.pending) return false;
   const target = askableTargets(table, player).find(({ id }) => id === targetId);
   if (!target || !askableCards(player.hand).includes(card)) return false;
+  table.pending = { playerId: player.id, targetId, card };
+  return true;
+}
+
+export function answerQuestion(table: HonestyTable): void {
+  const { pending } = table;
+  const player = table.players.find(({ id }) => id === pending?.playerId);
+  const target = table.players.find(({ id }) => id === pending?.targetId);
+  if (!pending || !player || !target) return;
+  const { card } = pending;
+  table.pending = null;
 
   for (const other of table.players) other.newCard = null;
   const isCorrect = target.hand.includes(card);
@@ -140,17 +174,14 @@ export function ask(
   }
   table.questionCount += 1;
   table.questions.push({
+    ...pending,
     sequence: table.questionCount,
-    playerId: player.id,
-    targetId,
-    card,
     isCorrect,
     completedRank: collectSets(player),
   });
 
   const next = clockwise(table.players, player.seat);
   giveTurn(table, isCorrect ? [player, ...next] : next);
-  return true;
 }
 
 export function askOnTimeout(table: HonestyTable, random: () => number = Math.random): void {
